@@ -196,7 +196,8 @@ Options for `amber.setup` itself:
 | `root` | `$XDG_DATA_HOME/rex/plugins`, else `~/.local/share/rex/plugins` | Absolute install directory. Plugins go in `<root>/<owner>/<repo>`. No `~` expansion. |
 | `cli` | `<Amber directory>/bin/amber` | Absolute path to the `amber` command the Rex actions open. |
 | `lockfile` | `amber-lock.json` next to `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex/amber-lock.json`, else `~/.config/rex/amber-lock.json` | Absolute file path on the server. |
-| `plugins` | `{}` | Ordered list of specs. Plugins load in this order. |
+| `plugins` | `{}` | Ordered list of specs. Plugins load in this order. An entry `{ import = "plugins" }` loads specs from files; see [Importing from files](#importing-from-files). |
+| `actions` | `{}` | List of `{ import = "actions" }` entries that load Rex actions from files, after the plugins. |
 
 Invalid specs, duplicate plugins, duplicate enabled `main` names, and duplicate install locations are logged and skipped. A duplicate install location is rejected for every non-local spec, even when one of the entries is disabled.
 
@@ -223,6 +224,29 @@ The lockfile records exact commits, plus a `built` commit for plugins with a bui
 - Install never replaces an existing entry. Unrelated entries are kept; only `amber clean --lock` prunes entries of undeclared plugins.
 - Config load only reads the lockfile to warn about drift.
 - A malformed lockfile makes commands fail; Amber never overwrites it.
+
+### Importing from files
+
+Like lazy.nvim's `import`, you can keep plugin specs and Rex actions in their own files instead of listing them in one table:
+
+```lua
+amber.setup({
+  plugins = {
+    "alice/rex-projects",
+    { import = "plugins" },          -- every <config dir>/plugins/*.lua
+  },
+  actions = {
+    { import = "actions" },          -- every <config dir>/actions/*.lua
+    { import = "actions.commands" }, -- every <config dir>/actions/commands/*.lua
+  },
+})
+```
+
+- An import is a module-style name (dots map to directories) relative to the directory of `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex`, else `~/.config/rex`, or an absolute directory. It is not recursive.
+- Files load in filename order, after Amber lists the directory with `ls`. Files whose name starts with `_` are skipped, so you can keep helpers there and `require` them.
+- A plugin file returns one spec or a list of specs. Imported specs go where the import entry is and follow the usual rules.
+- An action file returns nothing (it called `rex.action` itself), a list of action definitions, or `{ category = "Git", actions = { ... } }`. The category is applied to actions that do not set their own. Actions load after all plugins.
+- Each file runs in its own protected call. A broken file is logged as `amber: <path>: <error>` and the other files still load. An import entry takes only the `import` field.
 
 ### Build steps
 

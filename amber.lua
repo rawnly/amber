@@ -13,6 +13,7 @@ local cli_path_default = directory .. "bin/amber"
 local loader = assert(loadfile(directory .. "amber/loader.lua"))(util)
 local lock = assert(loadfile(directory .. "amber/lock.lua"))(util)
 local build = assert(loadfile(directory .. "amber/build.lua"))(util)
+local imports = assert(loadfile(directory .. "amber/import.lua"))(util)
 local register_action, load_plugin = loader.register_action, loader.load_plugin
 
 ---@param config? AmberConfig
@@ -54,8 +55,31 @@ function M.setup(config)
   local state_home = os.getenv("XDG_STATE_HOME") or (home and home .. "/.local/state")
   local state_root = state_home and state_home .. "/rex/amber"
 
+  -- Imports resolve like the lockfile: next to $REX_CONFIG, else the default config directory.
+  local import_base = config_dir or (config_home and config_home .. "/rex")
+  local function each_import(list, fn)
+    for _, entry in ipairs(list or {}) do
+      if type(entry) == "table" and entry.import ~= nil then
+        if next(entry, next(entry)) ~= nil then
+          rex.log("error", "amber: an import entry takes only the import field")
+        else
+          fn(entry.import)
+        end
+      else
+        fn(nil, entry)
+      end
+    end
+  end
+
+  local specs = {}
+  each_import(config.plugins, function(name, spec)
+    for _, item in ipairs(name and imports.specs(name, import_base) or { spec }) do
+      specs[#specs + 1] = item
+    end
+  end)
+
   local plugins, by_name, modules, by_dir = {}, {}, {}, {}
-  for _, spec in ipairs(config.plugins or {}) do
+  for _, spec in ipairs(specs) do
     local ok, plugin = pcall(parse, spec, root)
     if not ok then
       rex.log("error", "amber: invalid plugin specification: " .. tostring(plugin))
@@ -380,6 +404,14 @@ function M.setup(config)
       load_plugin(plugin, context)
     end
   end
+
+  each_import(config.actions, function(name)
+    if name then
+      imports.actions(name, import_base)
+    else
+      rex.log("error", "amber: actions entries must be { import = ... }")
+    end
+  end)
 end
 
 return M
