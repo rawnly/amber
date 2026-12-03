@@ -248,6 +248,70 @@ amber.setup({
 - An action file returns nothing (it called `rex.action` itself), a list of action definitions, or `{ category = "Git", actions = { ... } }`. The category is applied to actions that do not set their own. Actions load after all plugins.
 - Each file runs in its own protected call. A broken file is logged as `amber: <path>: <error>` and the other files still load. An import entry takes only the `import` field.
 
+For example, with this layout next to your Rex config:
+
+```text
+plugins/
+  git.lua
+  workspaces.lua
+actions/
+  _helpers.lua      -- skipped: names starting with _ are not loaded
+  hello.lua
+  git.lua
+```
+
+`plugins/git.lua` returns a list of specs:
+
+```lua
+---@type (string|AmberPluginSpec)[]
+local specs = {
+  "alice/rex-projects",
+  { "carol/rex-tools", version = "~1.2.0" },
+}
+
+return specs
+```
+
+`plugins/workspaces.lua` returns a single spec:
+
+```lua
+---@type AmberPluginSpec
+local spec = { "bob/rex-workspaces", version = "^1.2.0", opts = { open_last = true } }
+
+return spec
+```
+
+`actions/hello.lua` registers its action itself and returns nothing:
+
+```lua
+rex.action({
+  name = "hello",
+  title = "Hello",
+  run = function()
+    return { message = "Hello!" }
+  end,
+})
+```
+
+`actions/git.lua` returns a category and a list of action definitions:
+
+```lua
+---@type RexAction[]
+local actions = {
+  {
+    name = "git_hello",
+    title = "Git: Hello",
+    run = function()
+      return { message = "Hello from Git" }
+    end,
+  },
+}
+
+return { category = "Git", actions = actions }
+```
+
+A plain list (`return actions`) works too, without a category.
+
 ### Build steps
 
 Some plugins need work after checkout, such as compiling a helper:
