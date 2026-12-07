@@ -717,3 +717,19 @@ func TestCheckTakesThePluginGuard(t *testing.T) {
 	_, err = f.engine.Check(context.Background(), p, nil)
 	wantErr(t, err, "busy")
 }
+
+// A clone that cannot produce HEAD must not be left in place: it blocks every
+// later operation and clean refuses to remove a declared checkout.
+func TestInstallOfAnEmptyRepositoryLeavesNothingBehind(t *testing.T) {
+	base := t.TempDir()
+	bare := filepath.Join(base, "empty.git")
+	run(t, base, "init", "-q", "--bare", "-b", "main", bare)
+	f := newFixture(t)
+	p := f.plugin("alice/empty", &origin{t: t, bare: bare})
+	if _, err := f.do(OpInstall, p); err == nil {
+		t.Fatal("install of an empty repository succeeded")
+	}
+	if _, err := os.Stat(p.Dir); err == nil {
+		t.Fatalf("%s is left in place with no lock entry", p.Dir)
+	}
+}

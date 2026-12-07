@@ -277,6 +277,11 @@ func (e *Engine) install(ctx context.Context, p *amber.Plugin, locked string, re
 			return err
 		}
 	}
+	// Validate the clone before moving it into place: a checkout that cannot
+	// report HEAD is useless, and once it is at p.Dir nothing can remove it.
+	if _, err := revParse(ctx, tmp, "HEAD"); err != nil {
+		return fmt.Errorf("cannot read checkout commit: %w", err)
+	}
 	if err := renameExclusive(tmp, p.Dir); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return errors.New("destination appeared during installation")
