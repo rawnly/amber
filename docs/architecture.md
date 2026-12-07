@@ -16,9 +16,9 @@ Rex config load / check / reload
        ├─ validate and normalize plugin specifications       amber/spec.lua
        ├─ register actions: amber, amber_install, amber_update, amber_restore, amber_build,
        │   amber_outdated, amber_clean (open the command; `amber` also takes `op=info|build|status`)
-       └─ load enabled entry points, in declaration order    amber/loader.lua
-            └─ require(main).setup(opts, ctx)
-       └─ load action files from config.actions imports     amber/import.lua
+       ├─ load enabled entry points, in declaration order    amber/loader.lua
+       │    └─ require(main).setup(opts, ctx)
+       └─ load action files from config.actions imports      amber/import.lua
 
 Rex action, e.g. amber_update [plugin=owner/repo]
   └─ rex.session.new_layer: a floating pane at [0.125, 0.125, 0.75, 0.75]

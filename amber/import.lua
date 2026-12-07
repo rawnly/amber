@@ -52,7 +52,10 @@ end
 local function specs(import, base)
   local out = {}
   each(import, base, function(value)
-    if type(value) == "string" or (type(value) == "table" and type(value[1]) == "string") then
+    if
+      type(value) == "string"
+      or (type(value) == "table" and type(value[1]) == "string" and value[2] == nil)
+    then
       out[#out + 1] = value
     else
       assert(type(value) == "table", "must return a plugin spec or a list of specs")

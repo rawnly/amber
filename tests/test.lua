@@ -736,6 +736,7 @@ test("imports plugin specs and actions from directories", function(amber, action
   local report = actions.amber.run({}, { op = "status" })
   assert(report["alice/example"].loaded == "loaded" and _G.plugin_message == "imported")
   assert(report["carol/shared"] and report["bob/missing"] and not report["never/loaded"])
+  assert(report["erin/one"] and report["erin/two"])
   assert(actions.set_one.category == "Git" and actions.set_two.category == "Own")
   assert(actions.list_one and actions.self_one)
   local lines = {}

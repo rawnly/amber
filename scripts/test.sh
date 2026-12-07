@@ -42,6 +42,7 @@ printf '%s\n' 'return { "alice/example", opts = { message = "imported" } }' >"$f
 printf '%s\n' 'return { { "carol/shared" }, "bob/missing" }' >"$fixture/imports/specs/b.lua"
 printf '%s\n' 'error("broken spec file")' >"$fixture/imports/specs/c.lua"
 printf '%s\n' 'return { "never/loaded" }' >"$fixture/imports/specs/_helper.lua"
+printf '%s\n' 'return { "erin/one", { "erin/two" } }' >"$fixture/imports/specs/d.lua"
 printf '%s\n' 'return { category = "Git", actions = { { name = "set_one", title = "One" }, { name = "set_two", category = "Own" } } }' >"$fixture/imports/actions/a.lua"
 printf '%s\n' 'return { { name = "list_one" } }' >"$fixture/imports/actions/b.lua"
 printf '%s\n' 'rex.action({ name = "self_one" })' >"$fixture/imports/actions/c.lua"
