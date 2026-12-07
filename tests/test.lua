@@ -118,6 +118,15 @@ local function test(name, fn)
         local ok, err = os.rename(argv[4], argv[5])
         return { ok = ok ~= nil, stdout = "", stderr = err or "", code = ok and 0 or 1 }
       end
+      if argv[1] == "git" and argv[2] == "for-each-ref" then
+        local out = {}
+        for tag in behavior.tags:gmatch("[^\n]+") do
+          out[#out + 1] = "refs/tags/" .. tag .. "\t" .. string.rep("a", 40) .. "\t"
+        end
+        out[#out + 1] = "refs/remotes/origin/HEAD\t" .. string.rep("a", 40) .. "\t"
+        out[#out + 1] = "refs/remotes/origin/main\t" .. string.rep("a", 40) .. "\t"
+        return { ok = true, stdout = table.concat(out, "\n") .. "\n", stderr = "", code = 0 }
+      end
       if argv[1] == "git" and argv[2] == "tag" then
         return { ok = true, stdout = behavior.tags, stderr = "", code = 0 }
       end
@@ -887,5 +896,37 @@ test("ignores empty and relative XDG directories", function(amber, actions)
   os.getenv = getenv
   assert(ok, err)
 end)
+
+test(
+  "reads HEAD from files and skips the version check when the lock matches",
+  function(amber, _, _, calls, behavior)
+    local A = string.rep("a", 40)
+    local function put(path, text)
+      local file = assert(io.open(path, "w"))
+      file:write(text)
+      file:close()
+    end
+    -- Loose refs, packed refs, and a symbolic HEAD are all read without Git.
+    put(root .. "/fast/repo/.git/HEAD", "ref: refs/heads/main\n")
+    put(root .. "/fast/repo/.git/refs/heads/main", A .. "\n")
+    put(root .. "/fast/packed/.git/HEAD", "ref: refs/heads/main\n")
+    put(
+      root .. "/fast/packed/.git/packed-refs",
+      "# pack-refs with: peeled fully-peeled sorted\n" .. A .. " refs/heads/main\n"
+    )
+    behavior.seed({
+      ["fast/repo"] = { commit = A, version = "^1.2.0" },
+      ["fast/packed"] = { commit = A, version = "^1.2.0" },
+    })
+    amber.setup({
+      root = root,
+      plugins = { { "fast/repo", version = "^1.2.0" }, { "fast/packed", version = "^1.2.0" } },
+    })
+    assert(
+      count_calls(calls, "git") == 0,
+      "expected no Git process, got " .. count_calls(calls, "git")
+    )
+  end
+)
 
 print("tests passed")

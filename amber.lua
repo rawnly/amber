@@ -305,23 +305,19 @@ function M.setup(config)
     local lock_data, lock_error = lock.read(lockfile)
     local deadline = os.time() + 23
     for _, plugin in ipairs(plugins) do
-      local git_result
+      local head
       if
         not plugin.local_path
         and util.exists(plugin.dir .. "/.git/HEAD")
         and os.time() < deadline
       then
-        git_result = util.run(
-          { "git", "rev-parse", "HEAD" },
-          { cwd = plugin.dir, timeout = math.min(2, deadline - os.time()) }
-        )
+        head = git.commit(plugin, deadline)
       end
       local version_matches, version_error
-      if plugin.version and git_result and os.time() < deadline then
-        version_matches, version_error = git.version_status(plugin, deadline)
+      if plugin.version and head and os.time() < deadline then
+        version_matches, version_error = git.version_status(plugin, deadline, head)
       end
       local locked = lock_data and lock_data.plugins[plugin.name]
-      local head = git_result and git_result.stdout:gsub("%s+$", "") or nil
       local lock_matches
       if locked and head then
         lock_matches = locked.commit == head
@@ -357,7 +353,16 @@ function M.setup(config)
   end
   for _, plugin in ipairs(plugins) do
     local locked = lock_data and lock_data.plugins[plugin.name]
-    if plugin.enabled and not plugin.local_path and locked then
+    local checkout = plugin.enabled
+      and not plugin.local_path
+      and util.exists(plugin.dir .. "/.git/HEAD")
+    local deadline = os.time() + 3
+    -- HEAD is read once and shared by the lock and version checks.
+    local head, head_err
+    if checkout and (locked or plugin.version) then
+      head, head_err = git.commit(plugin, deadline)
+    end
+    if checkout and locked then
       if locked.version ~= plugin.version then
         rex.log(
           "warn",
@@ -366,25 +371,23 @@ function M.setup(config)
             .. ": version spec changed; lock remains authoritative until amber update"
         )
       end
-      if util.exists(plugin.dir .. "/.git/HEAD") then
-        local head, err = git.commit(plugin, os.time() + 3)
-        if head and head ~= locked.commit then
-          rex.log(
-            "warn",
-            "amber: " .. plugin.name .. ": checkout differs from lockfile; run amber restore"
-          )
-        elseif err then
-          rex.log("warn", "amber: " .. plugin.name .. ": cannot check lockfile: " .. err)
-        end
+      if head and head ~= locked.commit then
+        rex.log(
+          "warn",
+          "amber: " .. plugin.name .. ": checkout differs from lockfile; run amber restore"
+        )
+      elseif head_err then
+        rex.log("warn", "amber: " .. plugin.name .. ": cannot check lockfile: " .. head_err)
       end
     end
-    if
-      plugin.enabled
+    -- The lock is authoritative until an update, so a checkout whose locked
+    -- version equals the declared one was already checked when it was
+    -- written: no Git needed on every load.
+    local check_version = checkout
       and plugin.version
-      and not plugin.local_path
-      and util.exists(plugin.dir .. "/.git/HEAD")
-    then
-      local matches, err = git.version_status(plugin, os.time() + 3)
+      and not (locked and locked.version == plugin.version)
+    if check_version then
+      local matches, err = git.version_status(plugin, deadline, head)
       if matches == false then
         rex.log(
           "warn",

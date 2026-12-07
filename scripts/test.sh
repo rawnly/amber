@@ -13,7 +13,9 @@ mkdir -p "$fixture/alice/example/.git" "$fixture/alice/example/lua/example" "$fi
   "$fixture/temporary3/.git" "$fixture/temporary4/.git" "$fixture/elly/claimed--gone/.git" \
   "$fixture/dave/built/.git" "$fixture/dave/built/lua/built" "$fixture/dave/plain/.git" "$fixture/dave/plain/lua/plain" \
   "$fixture/frank/actioned/.git" "$fixture/frank/actioned/lua/actioned" \
-  "$fixture/gina/timid/.git" "$fixture/gina/timid/lua/timid"
+  "$fixture/gina/timid/.git" "$fixture/gina/timid/lua/timid" \
+  "$fixture/fast/repo/.git/refs/heads" "$fixture/fast/repo/lua/repo" \
+  "$fixture/fast/packed/.git" "$fixture/fast/packed/lua/packed"
 printf 'ref: refs/heads/main\n' >"$fixture/alice/example/.git/HEAD"
 printf 'ref: refs/heads/main\n' >"$fixture/carol/shared/.git/HEAD"
 printf 'ref: refs/heads/main\n' >"$fixture/temporary/.git/HEAD"
