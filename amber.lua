@@ -7,7 +7,7 @@ local M = { version = "0.2.0" }
 local source = debug.getinfo(1, "S").source
 local directory = source:match("^@?(.*/)") or "./"
 local util = assert(loadfile(directory .. "amber/util.lua"))()
-local parse = assert(loadfile(directory .. "amber/spec.lua"))()
+local parse = assert(loadfile(directory .. "amber/spec.lua"))(util)
 local git = assert(loadfile(directory .. "amber/git.lua"))(util)
 local cli_path_default = directory .. "bin/amber"
 local loader = assert(loadfile(directory .. "amber/loader.lua"))(util)
@@ -21,7 +21,7 @@ local capture, load_plugin = record.capture, loader.load_plugin
 function M.setup(config)
   config = config or {}
   local home = os.getenv("HOME")
-  local root = config.root
+  local root = util.expand_home(config.root)
     or (
       (os.getenv("XDG_DATA_HOME") or (assert(home, "HOME is not set") .. "/.local/share"))
       .. "/rex/plugins"
@@ -38,7 +38,7 @@ function M.setup(config)
   local config_home = os.getenv("XDG_CONFIG_HOME") or (home and home .. "/.config")
   local config_path = os.getenv("REX_CONFIG")
   local config_dir = config_path and config_path:match("^(.*)/[^/]+$")
-  local lockfile = config.lockfile
+  local lockfile = util.expand_home(config.lockfile)
     or (config_dir and config_dir .. "/amber-lock.json")
     or (config_home and config_home .. "/rex/amber-lock.json")
   if type(lockfile) ~= "string" or lockfile:sub(1, 1) ~= "/" or lockfile:sub(-1) == "/" then
@@ -46,7 +46,7 @@ function M.setup(config)
     return
   end
 
-  local cli_path = config.cli or cli_path_default
+  local cli_path = util.expand_home(config.cli) or cli_path_default
   if type(cli_path) ~= "string" or cli_path:sub(1, 1) ~= "/" then
     rex.log("error", "amber: cli must be an absolute path")
     return

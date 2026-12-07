@@ -837,4 +837,34 @@ test("lists no actions for a plugin whose setup fails", function(amber, actions)
   )
 end)
 
+test("expands a leading ~ to $HOME in paths", function(amber, actions, logs)
+  local getenv = os.getenv
+  ---@diagnostic disable-next-line: duplicate-set-field
+  os.getenv = function(name)
+    if name == "HOME" then
+      return root
+    end
+    return getenv(name)
+  end
+  local ok, err = pcall(function()
+    amber.setup({
+      root = "~",
+      lockfile = "~/test-lock.json",
+      cli = "~/bin-amber",
+      plugins = { { "alice/example", path = "~/alice/example", opts = { message = "tilde" } } },
+    })
+    assert(_G.plugin_message == "tilde")
+    local info = actions.amber.run({}, { op = "info" })
+    assert(info.root == root and info.lockfile == root .. "/test-lock.json")
+    assert(info.plugins[1].dir == root .. "/alice/example")
+    local before = #logs
+    amber.setup({ root = root, cli = "~nobody/amber", plugins = {} })
+    assert(#logs == before + 1 and logs[#logs][2]:match("cli must be an absolute path"))
+    amber.setup({ root = root, plugins = { { "alice/example", path = "~nobody/example" } } })
+    assert(logs[#logs][2]:match("plugin path must be absolute"))
+  end)
+  os.getenv = getenv
+  assert(ok, err)
+end)
+
 print("tests passed")

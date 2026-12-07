@@ -195,7 +195,7 @@ A plugin is `"owner/repo"` or a table whose first element is that name. Unknown 
 | `main` | repo name without trailing `.rex` | Lua module to `require`. Dots map to directories. |
 | `opts` | `{}` | Table passed to `setup`. |
 | `version` | default branch | Tag, commit, branch, `^1.2.3`, or `~1.2.3`. Not allowed with `path`. |
-| `path` | none | Absolute path to a local checkout. Never installed, updated, or locked. |
+| `path` | none | Absolute path to a local checkout (`~/` expands to `$HOME`). Never installed, updated, or locked. |
 | `enabled` | `true` | `false` skips loading and rejects commands for it. |
 | `subdir` | none | Repository subdirectory to load from; requires `main`. See [Subdirectory plugins](#subdirectory-plugins). |
 | `build` | none | Command, function, or list run after install or update. See [Build steps](#build-steps). Not allowed with `path`. |
@@ -204,11 +204,13 @@ Options for `amber.setup` itself:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `root` | `$XDG_DATA_HOME/rex/plugins`, else `~/.local/share/rex/plugins` | Absolute install directory. Plugins go in `<root>/<owner>/<repo>`. No `~` expansion. |
-| `cli` | `<Amber directory>/bin/amber` | Absolute path to the `amber` command the Rex actions open. |
-| `lockfile` | `amber-lock.json` next to `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex/amber-lock.json`, else `~/.config/rex/amber-lock.json` | Absolute file path on the server. |
+| `root` | `$XDG_DATA_HOME/rex/plugins`, else `~/.local/share/rex/plugins` | Absolute install directory (`~/` expands to `$HOME`). Plugins go in `<root>/<owner>/<repo>`. |
+| `cli` | `<Amber directory>/bin/amber` | Absolute path to the `amber` command the Rex actions open (`~/` expands to `$HOME`). |
+| `lockfile` | `amber-lock.json` next to `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex/amber-lock.json`, else `~/.config/rex/amber-lock.json` | Absolute file path on the server (`~/` expands to `$HOME`). |
 | `plugins` | `{}` | Ordered list of specs. Plugins load in this order. An entry `{ import = "plugins" }` loads specs from files; see [Importing from files](#importing-from-files). |
 | `actions` | `{}` | List of `{ import = "actions" }` entries that load Rex actions from files, after the plugins. |
+
+Only `~` and `~/…` expand, using the Rex server's `$HOME`; `~user` does not.
 
 Invalid specs, duplicate plugins, duplicate enabled `main` names, and duplicate install locations are logged and skipped. A duplicate install location is rejected for every non-local spec, even when one of the entries is disabled.
 
@@ -253,7 +255,7 @@ amber.setup({
 })
 ```
 
-- An import is a module-style name (dots map to directories) relative to the directory of `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex`, else `~/.config/rex`, or an absolute directory. It is not recursive.
+- An import is a module-style name (dots map to directories) relative to the directory of `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex`, else `~/.config/rex`, or an absolute directory (`~/` expands to `$HOME`). It is not recursive.
 - Files load in filename order, after Amber lists the directory with `ls`. Files whose name starts with `_` are skipped, so you can keep helpers there and `require` them.
 - A plugin file returns one spec or a list of specs. Imported specs go where the import entry is and follow the usual rules.
 - An action file returns nothing (it called `rex.action` itself), a list of action definitions, or `{ category = "Git", actions = { ... } }`. The category is applied to actions that do not set their own. Actions load after all plugins.

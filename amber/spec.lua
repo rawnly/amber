@@ -1,3 +1,6 @@
+---@type AmberUtil
+local util = ...
+
 local function closest_option(key, options)
   if type(key) ~= "string" then
     return nil
@@ -138,8 +141,9 @@ local function parse(spec, root)
     not spec.path or not spec.version,
     "version is not supported for local plugins: " .. spec[1]
   )
+  local path = util.expand_home(spec.path)
   assert(
-    spec.path == nil or (type(spec.path) == "string" and spec.path:sub(1, 1) == "/"),
+    path == nil or (type(path) == "string" and path:sub(1, 1) == "/"),
     "plugin path must be absolute: " .. spec[1]
   )
   assert(
@@ -166,7 +170,7 @@ local function parse(spec, root)
   -- unique while module resolution looks inside that subdirectory.
   local name = subdir and (spec[1] .. "@" .. subdir) or spec[1]
   local slug = owner .. "/" .. repo .. (subdir and "--" .. sanitize_subdir(subdir) or "")
-  local dir = spec.path or (root .. "/" .. slug)
+  local dir = path or (root .. "/" .. slug)
   return {
     name = name,
     slug = slug,

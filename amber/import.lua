@@ -5,13 +5,14 @@
 local util = ...
 
 -- `import` is a module-style name relative to `base` ("actions.commands")
--- or an absolute directory.
+-- or an absolute directory (`~/` expands to $HOME).
 ---@return string[]? files
 ---@return string? err
 local function files(import, base)
   if type(import) ~= "string" or not import:match("%S") then
     return nil, "import must be a non-empty string"
   end
+  import = util.expand_home(import)
   local dir = import:sub(1, 1) == "/" and import or (base and base .. "/" .. import:gsub("%.", "/"))
   if not dir then
     return nil, "cannot resolve import " .. import .. ": no Rex config directory"

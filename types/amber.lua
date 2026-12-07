@@ -5,7 +5,7 @@
 ---@field subdir? string Repository subdirectory the plugin loads from; requires main.
 ---@field opts? table Options passed to the plugin's setup function.
 ---@field enabled? boolean Defaults to true.
----@field path? string Absolute path to an externally managed checkout.
+---@field path? string Absolute path to an externally managed checkout; a leading `~/` expands to $HOME.
 ---@field main? string Lua module name; defaults to the repository name.
 ---@field version? string Git ref or supported semver constraint.
 ---@field build? string|(string|fun(ctx: AmberBuildContext): any)[]|fun(ctx: AmberBuildContext): any|false Command, function, or list run after install or update; see the README.
@@ -28,10 +28,10 @@
 ---@field exec fun(argv: string[], opts?: RexExecOptions): RexExecResult?, string? Runs a command in module_dir within the remaining action budget; opts.env extends the AMBER_* build variables.
 
 ---@class AmberConfig
----@field root? string Absolute directory for managed checkouts.
+---@field root? string Absolute directory for managed checkouts; a leading `~/` expands to $HOME.
 ---@field install? "manual" Installation is always manual.
----@field lockfile? string Absolute lockfile path; defaults to amber-lock.json in the Rex config directory.
----@field cli? string Absolute path to the Amber CLI; defaults to <Amber directory>/bin/amber.
+---@field lockfile? string Absolute lockfile path (a leading `~/` expands to $HOME); defaults to amber-lock.json in the Rex config directory.
+---@field cli? string Absolute path to the Amber CLI (a leading `~/` expands to $HOME); defaults to <Amber directory>/bin/amber.
 ---@field plugins? (string|AmberPluginSpec|AmberImport)[] Plugins in load order.
 ---@field actions? AmberImport[] Directories of Rex action files, loaded after the plugins.
 
