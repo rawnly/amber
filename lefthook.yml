@@ -1,3 +1,7 @@
+# This repository has no LFS files; leaving Lefthook's LFS hooks enabled costs
+# an SSH round trip to GitHub on every push.
+skip_lfs: true
+
 pre-commit:
   parallel: true
   jobs:
