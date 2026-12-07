@@ -20,6 +20,17 @@ func TestMain(m *testing.M) {
 	// Isolate Git from the developer's configuration.
 	os.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	// Git exports its repository location to hooks (GIT_DIR, GIT_INDEX_FILE,
+	// …), and the pre-commit hook runs these tests. They create their own
+	// repositories and must not inherit the invoking one, or parallel tests
+	// share it.
+	for _, name := range []string{
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_CONFIG", "GIT_CONFIG_COUNT",
+		"GIT_CONFIG_PARAMETERS", "GIT_DIR", "GIT_INDEX_FILE", "GIT_NAMESPACE",
+		"GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_WORK_TREE",
+	} {
+		os.Unsetenv(name)
+	}
 	for k, v := range map[string]string{
 		"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
 		"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
@@ -135,6 +146,7 @@ func wantErr(t *testing.T, err error, substr string) {
 }
 
 func TestBestTag(t *testing.T) {
+	t.Parallel()
 	tags := []string{"v1.2.0", "v1.4.0", "1.4.7", "v2.0.0", "v0.1.2", "v0.1.9", "v0.2.0", "v0.0.3", "v0.0.4", "v1.5.0-rc1", "junk"}
 	cases := map[string]string{
 		"^1.2.0": "1.4.7", "~1.2.0": "v1.2.0", "~1.4.0": "1.4.7", "^2.0.0": "v2.0.0",
@@ -155,6 +167,7 @@ func TestBestTag(t *testing.T) {
 }
 
 func TestInstallRecordsLockAndSkipsInstalled(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	res := f.must(OpInstall, p)
@@ -173,6 +186,7 @@ func TestInstallRecordsLockAndSkipsInstalled(t *testing.T) {
 }
 
 func TestInstallUsesLockedCommitDespiteVersion(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	first := o.tag("v1.0.0")
 	o.commit("second")
@@ -186,9 +200,14 @@ func TestInstallUsesLockedCommitDespiteVersion(t *testing.T) {
 	if got := f.lock().Plugins[p.Name]; got.Commit != first || got.Version != "v1.0.0" {
 		t.Fatalf("install replaced the lock entry: %+v", got)
 	}
+	// A locked, versioned install fetches only the locked commit.
+	if shallow := run(t, p.Dir, "rev-parse", "--is-shallow-repository"); shallow != "true" {
+		t.Fatalf("expected a shallow clone, got %q", shallow)
+	}
 }
 
 func TestInstallResolvesRange(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	o.tag("v1.0.0")
 	o.commit("two")
@@ -203,6 +222,7 @@ func TestInstallResolvesRange(t *testing.T) {
 }
 
 func TestInstallFailureCleansUp(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	o := &origin{bare: filepath.Join(t.TempDir(), "missing.git")}
 	p := f.plugin("alice/gone", o)
@@ -217,6 +237,7 @@ func TestInstallFailureCleansUp(t *testing.T) {
 }
 
 func TestInstallRefusesNonCheckout(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	os.MkdirAll(p.Dir, 0o755)
@@ -225,6 +246,7 @@ func TestInstallRefusesNonCheckout(t *testing.T) {
 }
 
 func TestUpdateBranchFastForwards(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	first := f.must(OpInstall, p).To
@@ -242,6 +264,7 @@ func TestUpdateBranchFastForwards(t *testing.T) {
 }
 
 func TestUpdateVersionedMovesToNewerTag(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	o.tag("v1.0.0")
 	p := f.plugin("alice/a", o, func(p *amber.Plugin) { p.Version = "^1.0.0" })
@@ -255,6 +278,7 @@ func TestUpdateVersionedMovesToNewerTag(t *testing.T) {
 }
 
 func TestUpdateDetached(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	f.must(OpInstall, p)
@@ -272,6 +296,7 @@ func TestUpdateDetached(t *testing.T) {
 }
 
 func TestRestore(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	first := f.must(OpInstall, p).To
@@ -294,6 +319,7 @@ func TestRestore(t *testing.T) {
 }
 
 func TestRestoreFetchesMissingCommit(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	f.must(OpInstall, p)
@@ -305,6 +331,7 @@ func TestRestoreFetchesMissingCommit(t *testing.T) {
 }
 
 func TestRestoreNeedsLockEntry(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	_, err := f.do(OpRestore, p)
@@ -312,6 +339,7 @@ func TestRestoreNeedsLockEntry(t *testing.T) {
 }
 
 func TestMalformedLockIsNeverOverwritten(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	os.MkdirAll(filepath.Dir(f.engine.Info.Lockfile), 0o755)
@@ -325,6 +353,7 @@ func TestMalformedLockIsNeverOverwritten(t *testing.T) {
 }
 
 func TestLockPreservesUnrelatedEntriesAndFormat(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	other := strings.Repeat("c", 40)
@@ -338,6 +367,7 @@ func TestLockPreservesUnrelatedEntriesAndFormat(t *testing.T) {
 }
 
 func TestLockAcceptsEmptyLuaArray(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "lock.json")
 	os.WriteFile(path, []byte(`{"format":1,"plugins":[]}`), 0o644)
 	if l, err := readLock(path); err != nil || len(l.Plugins) != 0 {
@@ -355,6 +385,7 @@ func TestLockGuardBusy(t *testing.T) {
 }
 
 func TestBuild(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	marker := filepath.Join(t.TempDir(), "built")
 	fail := filepath.Join(t.TempDir(), "fail")
@@ -402,6 +433,7 @@ func TestBuild(t *testing.T) {
 }
 
 func TestBuildRefusesDrift(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o, func(p *amber.Plugin) {
 		p.Build = []amber.BuildStep{{Type: amber.BuildShell, Command: "true"}}
@@ -426,6 +458,7 @@ func (r *fakeRex) Action(_ context.Context, name string, args map[string]any, _ 
 }
 
 func TestLuaBuildRunsInRex(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	rex := &fakeRex{}
 	f.engine.Rex = rex
@@ -441,6 +474,7 @@ func TestLuaBuildRunsInRex(t *testing.T) {
 }
 
 func TestConcurrentRunsRecordEveryPlugin(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	for i := range 4 {
 		f.plugin(fmt.Sprintf("alice/p%d", i), newOrigin(t, fmt.Sprint(i)))
@@ -466,6 +500,7 @@ func TestConcurrentRunsRecordEveryPlugin(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	f.must(OpInstall, p)
@@ -484,6 +519,7 @@ func TestCheck(t *testing.T) {
 }
 
 func TestProgressEvents(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	p := f.plugin("alice/a", o)
 	var mu sync.Mutex
@@ -503,7 +539,40 @@ func TestProgressEvents(t *testing.T) {
 	}
 }
 
+func TestStateReportsCheckout(t *testing.T) {
+	t.Parallel()
+	f, o := newFixture(t), newOrigin(t, "a")
+	p := f.plugin("alice/a", o)
+	res := f.must(OpInstall, p)
+	st := f.engine.State(context.Background(), p)
+	if !st.Installed || st.Head != res.To || st.Branch != "main" || st.Dirty {
+		t.Fatalf("unexpected state %+v", st)
+	}
+	if st.Locked != res.To || st.Err != nil {
+		t.Fatalf("lock state %+v", st)
+	}
+	os.WriteFile(filepath.Join(p.Dir, "scratch"), []byte("x"), 0o644)
+	if st := f.engine.State(context.Background(), p); !st.Dirty {
+		t.Fatal("untracked file not reported as dirty")
+	}
+}
+
+func TestStateMatchesAnnotatedVersion(t *testing.T) {
+	t.Parallel()
+	f, o := newFixture(t), newOrigin(t, "a")
+	// An annotated tag points at a tag object; state must compare the commit.
+	run(t, o.work, "tag", "-a", "v1.0.0", "-m", "one")
+	run(t, o.work, "push", "-q", "origin", "v1.0.0")
+	p := f.plugin("alice/a", o, func(p *amber.Plugin) { p.Version = "^1.0.0" })
+	f.must(OpInstall, p)
+	st := f.engine.State(context.Background(), p)
+	if st.VersionRef != "v1.0.0" || st.VersionMatches == nil || !*st.VersionMatches {
+		t.Fatalf("unexpected version state %+v (ref %q)", st, st.VersionRef)
+	}
+}
+
 func TestClean(t *testing.T) {
+	t.Parallel()
 	f, o := newFixture(t), newOrigin(t, "a")
 	kept := f.plugin("alice/a", o)
 	disabled := f.plugin("alice/off", newOrigin(t, "off"), func(p *amber.Plugin) { p.Enabled = false })
