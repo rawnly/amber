@@ -3,15 +3,25 @@ local util = ...
 local exists = util.exists
 local module_roots = {}
 
-local function plugin_searcher(name)
-  local owner, root
-  for main, candidate in pairs(module_roots) do
-    if
-      (name == main or name:sub(1, #main + 1) == main .. ".") and (not owner or #main > #owner)
-    then
-      owner, root = main, candidate
+-- The module root of the longest registered name that owns `name`, found by
+-- walking its dotted prefixes. Cost depends on the name's depth, not on how
+-- many plugins are loaded.
+local function owner_root(name)
+  local candidate = name
+  while true do
+    local root = module_roots[candidate]
+    if root then
+      return root
+    end
+    candidate = candidate:match("^(.*)%.[^%.]+$")
+    if not candidate then
+      return nil
     end
   end
+end
+
+local function plugin_searcher(name)
+  local root = owner_root(name)
   if not root then
     return "\n\tamber: no plugin owns " .. name
   end
