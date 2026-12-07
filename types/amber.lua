@@ -30,7 +30,11 @@
 ---@field install? "manual" Installation is always manual.
 ---@field lockfile? string Absolute lockfile path; defaults to amber-lock.json in the Rex config directory.
 ---@field cli? string Absolute path to the Amber CLI; defaults to <Amber directory>/bin/amber.
----@field plugins? (string|AmberPluginSpec)[] Plugins in load order.
+---@field plugins? (string|AmberPluginSpec|AmberImport)[] Plugins in load order.
+---@field actions? AmberImport[] Directories of Rex action files, loaded after the plugins.
+
+---@class AmberImport
+---@field import string Module-style directory name relative to the Rex config directory, or an absolute directory.
 
 ---@class AmberPlugin
 ---@field name string

@@ -70,6 +70,12 @@ local function test(name, fn)
         return { ok = file ~= nil, stdout = "", stderr = "", code = file and 0 or 1 }
       end
       calls[#calls + 1] = { argv = argv, opts = opts }
+      if argv[1] == "ls" then
+        local pipe = assert(io.popen("ls -1 '" .. argv[3] .. "' 2>/dev/null"))
+        local out = pipe:read("*a")
+        pipe:close()
+        return { ok = out ~= "", stdout = out, stderr = "No such file", code = out ~= "" and 0 or 1 }
+      end
       if argv[1] == "mkdir" or argv[1] == "rm" or argv[1] == "rmdir" then
         return { ok = true, stdout = "", stderr = "", code = 0 }
       end
@@ -719,6 +725,30 @@ test("explains a missing session or CLI", function(amber, actions, logs)
   ok, err = pcall(actions.amber.run, {}, { op = "nope" })
   assert(not ok and tostring(err):match("unknown op: nope"))
   assert(type(actions.amber.run({}, { op = "status" })) == "table")
+end)
+
+test("imports plugin specs and actions from directories", function(amber, actions, logs)
+  amber.setup({
+    root = root,
+    plugins = { { import = root .. "/imports/specs" }, { import = "x", main = "y" } },
+    actions = { { import = root .. "/imports/actions" }, "bad", { import = root .. "/nope" } },
+  })
+  local report = actions.amber.run({}, { op = "status" })
+  assert(report["alice/example"].loaded == "loaded" and _G.plugin_message == "imported")
+  assert(report["carol/shared"] and report["bob/missing"] and not report["never/loaded"])
+  assert(report["erin/one"] and report["erin/two"])
+  assert(actions.set_one.category == "Git" and actions.set_two.category == "Own")
+  assert(actions.list_one and actions.self_one)
+  local lines = {}
+  for _, log in ipairs(logs) do
+    lines[#lines + 1] = log[2]
+  end
+  local text = table.concat(lines, "\n")
+  assert(text:match("specs/c%.lua: .*broken spec file"), text)
+  assert(text:match("only the import field"), text)
+  assert(text:match("actions/d%.lua: .*must return nothing"), text)
+  assert(text:match("actions entries must be"), text)
+  assert(text:match("import " .. root:gsub("%p", "%%%0") .. "/nope: "), text)
 end)
 
 print("tests passed")
