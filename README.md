@@ -339,7 +339,7 @@ Some plugins need work after checkout, such as compiling a helper:
 - **Binaries**: every build gets one shared install prefix, `<root>/.amber` (`$AMBER_PREFIX`), and its `bin/` directory (`$AMBER_BIN_DIR`, created before the build). Install a plugin's program there and add that directory to your `PATH` once, so Rex panes find it:
 
   ```lua
-  { "xuorig/orbital", build = 'cargo install --locked --path . --root "$AMBER_PREFIX"' },
+  { "alice/rex-lens", build = 'cargo install --locked --path . --root "$AMBER_PREFIX"' },
   ```
 
   ```sh
