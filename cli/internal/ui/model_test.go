@@ -385,3 +385,61 @@ func TestStopWaitsForRunningJobs(t *testing.T) {
 		t.Fatal("a job started after stop ran")
 	}
 }
+
+// outdatedBackend reports a pending update for every check.
+type outdatedBackend struct{ fakeBackend }
+
+func (o *outdatedBackend) Check(context.Context, *amber.Plugin, engine.Emit) (engine.Check, error) {
+	return engine.Check{
+		Current:   strings.Repeat("a", 40),
+		Target:    strings.Repeat("c", 40),
+		TargetRef: "v2.0.0",
+		Outdated:  true,
+	}, nil
+}
+
+// focus puts the cursor on the named plugin wherever the sections placed it.
+func focus(t *testing.T, m *model, name string) {
+	t.Helper()
+	for i, r := range m.order() {
+		if r.p.Name == name {
+			m.cursor = i
+			return
+		}
+	}
+	t.Fatalf("%s is not in the list", name)
+}
+
+func TestCheckResultReplacesAnEarlierUpdate(t *testing.T) {
+	b := &fakeBackend{}
+	m := newTestModel(b, OpNone)
+	s := testSession(b)
+	s.Backend = &outdatedBackend{}
+	drive(t, m, connectedMsg{s: s})
+
+	focus(t, m, "rawnly/sex")
+	drive(t, m, tea.KeyPressMsg{Code: 'u', Text: "u"})
+	for len(m.events) > 0 {
+		drive(t, m, <-m.events)
+	}
+	if r := m.byName["rawnly/sex"]; r.result == nil {
+		t.Fatal("no update result recorded")
+	}
+
+	focus(t, m, "rawnly/sex")
+	drive(t, m, tea.KeyPressMsg{Code: 'c', Text: "c"})
+	for len(m.events) > 0 {
+		drive(t, m, <-m.events)
+	}
+	r := m.byName["rawnly/sex"]
+	if r.check == nil || !r.check.Outdated {
+		t.Fatalf("check result not recorded: %+v", r.check)
+	}
+	out := ansi.Strip(m.render())
+	if !strings.Contains(out, "Updates available (1)") {
+		t.Errorf("the check result is hidden; no Updates available section:\n%s", out)
+	}
+	if strings.Contains(out, "updated aaaaaaa") {
+		t.Errorf("the row still shows the earlier update:\n%s", out)
+	}
+}

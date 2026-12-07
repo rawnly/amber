@@ -476,6 +476,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else if msg.job.op == OpCheck {
 			c := msg.check
 			r.check = &c
+			r.result = nil
 		} else {
 			res := msg.result
 			r.result = &res
