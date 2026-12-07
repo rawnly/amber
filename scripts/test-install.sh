@@ -67,6 +67,7 @@ AMBER_RELEASE_URL="file://$release" AMBER_INSTALL_DIR="$fixture/released" sh "$r
 test -x "$fixture/released/bin/amber"
 test "$(cat "$fixture/released/checked-out")" = v9.9.9
 grep -q 'add .*/bin to your PATH' "$fixture/output"
+grep -q 'rex/plugins/.amber/bin (default plugin root)' "$fixture/output"
 
 # A tampered binary is rejected and nothing is installed.
 printf '%s\n' tampered >>"$release/amber-$os-$arch"

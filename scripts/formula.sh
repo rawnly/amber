@@ -72,6 +72,11 @@ class AmberRex < Formula
         local amber = dofile("#{opt_libexec}/amber.lua")
 
       The path stays the same when you upgrade. Reload Rex afterwards, then run `amber`.
+
+      Plugins that ship a program install it into a shared directory. Add it
+      to your PATH once (the default plugin root shown):
+
+        ~/.local/share/rex/plugins/.amber/bin
     EOS
   end
 

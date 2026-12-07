@@ -148,6 +148,7 @@ printf '  %s/amber.lua\n' "$install_dir"
 printf '%s\n' 'See https://github.com/rawnly/amber#-quick-start for the configuration example.'
 printf '%s\n' 'The installer does not modify your Rex config or install plugins.'
 printf '%s\n' "$cli_note"
+printf '%s\n' "Plugins that ship a program install it into ${XDG_DATA_HOME:-$HOME/.local/share}/rex/plugins/.amber/bin (default plugin root); add that to your PATH too."
 
 old_dir=${RPM_INSTALL_DIR:-"$HOME/.local/share/rex/rpm"}
 if [ -e "$old_dir/rex_plugin_manager.lua" ]; then
