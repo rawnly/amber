@@ -8,6 +8,7 @@ lefthook = "latest"
 typos = "latest"
 go = "1.27.3"
 air = "latest"
+bun = "latest"
 
 [tasks.test]
 description = "Run Lua 5.1 tests"
@@ -84,3 +85,14 @@ run = "test -z \"$(gofmt -l .)\" || { gofmt -l .; exit 1; }"
 description = "Check formatting, lint, types, Lua syntax, and tests"
 depends = ["fmt:check", "cli:fmt:check", "lint", "test", "cli:test", "types"]
 run = "luac -p amber.lua amber/*.lua tests/test.lua types/*.lua"
+
+[tasks.release]
+description = "Tegami release flow: bumps the version in amber.lua and tags it (no command opens the changelog prompt)"
+usage = '''
+arg "[command]" help="Tegami command" {
+  choices "version" "publish" "cleanup" "check-publish" "ci"
+}
+flag "--dry-run" help="Validate the publish without tagging (publish only)"
+arg "[packages]..." help="Packages to publish" default=""
+'''
+run = 'bun scripts/tegami.ts $usage_command ${usage_dry_run:+--dry-run} $usage_packages'
