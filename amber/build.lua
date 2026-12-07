@@ -29,6 +29,8 @@ local function run(plugin, commit, deadline)
     AMBER_PLUGIN_DIR = plugin.dir,
     AMBER_PLUGIN_MODULE_DIR = plugin.module_dir,
     AMBER_PLUGIN_DATA_DIR = plugin.data_dir,
+    AMBER_PREFIX = plugin.prefix,
+    AMBER_BIN_DIR = plugin.prefix and plugin.prefix .. "/bin",
   }
   ---@type AmberBuildContext
   local context = {
@@ -36,6 +38,8 @@ local function run(plugin, commit, deadline)
     dir = plugin.dir,
     module_dir = plugin.module_dir,
     data_dir = plugin.data_dir,
+    prefix = plugin.prefix,
+    bin_dir = base_env.AMBER_BIN_DIR,
     commit = commit,
     exec = function(argv, opts)
       local timeout, budget_err = remaining_budget(deadline)
@@ -62,6 +66,14 @@ local function run(plugin, commit, deadline)
       })
     end,
   }
+  -- Create the shared bin directory so tools that expect it to exist (such
+  -- as `go install` with GOBIN) can write to it.
+  if base_env.AMBER_BIN_DIR then
+    local made, mkdir_err = util.run({ "mkdir", "-p", base_env.AMBER_BIN_DIR })
+    if not made then
+      return nil, "cannot create " .. base_env.AMBER_BIN_DIR .. ": " .. tostring(mkdir_err)
+    end
+  end
   for index, step in ipairs(plugin.build or {}) do
     local ok, err
     if type(step) == "string" then

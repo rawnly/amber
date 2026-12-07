@@ -94,7 +94,7 @@ Install records an entry only when none exists. Update replaces the entry and ke
 
 ### Build steps
 
-After install, update, or restore, Amber builds when the plugin has steps and the lock entry's `built` differs from its `commit`; `amber build` always builds. A build first checks that `HEAD` equals the locked commit and refuses a drifted checkout. Shell-only builds run each step as `sh -c` in `module_dir` with `AMBER_PLUGIN_NAME`, `AMBER_PLUGIN_DIR`, `AMBER_PLUGIN_MODULE_DIR`, and `AMBER_PLUGIN_DATA_DIR`, up to 30 minutes per step, streaming output; the first failure stops the build. A second transaction records `built` only if the entry still locks the built commit.
+After install, update, or restore, Amber builds when the plugin has steps and the lock entry's `built` differs from its `commit`; `amber build` always builds. A build first checks that `HEAD` equals the locked commit and refuses a drifted checkout. Shell-only builds run each step as `sh -c` in `module_dir` with `AMBER_PLUGIN_NAME`, `AMBER_PLUGIN_DIR`, `AMBER_PLUGIN_MODULE_DIR`, `AMBER_PLUGIN_DATA_DIR`, and the shared `AMBER_PREFIX` (`<root>/.amber`) and `AMBER_BIN_DIR` (`<prefix>/bin`, created first), up to 30 minutes per step, streaming output; the first failure stops the build. A second transaction records `built` only if the entry still locks the built commit.
 
 Lua functions can only run inside Rex, so a declaration with any function step is built entirely by the `amber` action's `build` operation: it checks the entry and `HEAD`, runs every step through `amber/build.lua` within a roughly 23-second action budget, and records `built` the same way. A failed build leaves the checkout and lock entry recorded and the plugin unbuilt, so the build can be retried.
 

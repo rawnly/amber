@@ -69,6 +69,7 @@ func Execute() int {
 		listCommand(g),
 		cleanCommand(g),
 		doctorCommand(g),
+		initCommand(),
 		selfUpdateCommand(g),
 	)
 

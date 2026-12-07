@@ -113,7 +113,7 @@ If the plugin needs work after checkout, such as compiling a helper, document a 
 A build can be a shell command, a list of commands, or a function; the [README](../README.md#build-steps) has the full rules. For authors, the important ones:
 
 - It runs on install and on update when the locked commit changed. Shell steps run in the `amber` command, up to 30 minutes each; a build with a Lua function step runs entirely inside a Rex action, within a roughly 23-second budget. Prefer shell steps for anything slow.
-- Shell steps run in `module_dir` with `AMBER_PLUGIN_NAME`, `AMBER_PLUGIN_DIR`, `AMBER_PLUGIN_MODULE_DIR`, and `AMBER_PLUGIN_DATA_DIR` set.
+- Shell steps run in `module_dir` with `AMBER_PLUGIN_NAME`, `AMBER_PLUGIN_DIR`, `AMBER_PLUGIN_MODULE_DIR`, `AMBER_PLUGIN_DATA_DIR`, `AMBER_PREFIX`, and `AMBER_BIN_DIR` set. Install programs into the shared prefix (for example `cargo install --path . --root "$AMBER_PREFIX"`); users put `$AMBER_BIN_DIR` on PATH once.
 - Keep output out of Git's way: list generated files in `.gitignore` or write them to the data directory. `amber update` and `amber restore` refuse checkouts with untracked or modified files.
 - `setup` is not called until the build has succeeded for the locked commit.
 
