@@ -134,7 +134,7 @@ amber doctor                   # check that everything is wired up
 | `update [plugin]`, `up` | Moves plugins to the newest commit or version and rewrites their lock entries. Never resets local changes. |
 | `restore [plugin]` | Checks out the locked commits, installing missing ones. Refuses dirty checkouts. |
 | `build [plugin]` | Runs build steps, even if they already ran for the locked commit. |
-| `outdated [plugin]`, `check` | Fetches and shows what an update would change. Changes nothing. |
+| `outdated [plugin]`, `check` | Fetches and shows what an update would change. Changes nothing. Reports a plugin as busy while another Amber command works on it. |
 | `list`, `ls` | Lists plugins with load status, commit, and version. Reads local state only. |
 | `doctor` | Checks Git, the Rex connection, the library version, the lockfile, leftover directories, and every plugin. |
 | `clean` | Removes undeclared checkouts and leftovers after asking. `--dry-run`, `--yes`, and `--lock` (also drop their lock entries). |

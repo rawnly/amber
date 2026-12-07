@@ -703,3 +703,17 @@ func TestCheckFollowsAMovedTag(t *testing.T) {
 		t.Fatalf("check = %+v, want outdated with target %s", c, next)
 	}
 }
+
+// docs/architecture.md:77: every operation on a checkout takes <dir>.amber-lock.
+func TestCheckTakesThePluginGuard(t *testing.T) {
+	f, o := newFixture(t), newOrigin(t, "c")
+	p := f.plugin("alice/c", o)
+	f.must(OpInstall, p)
+	release, err := acquire(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	_, err = f.engine.Check(context.Background(), p, nil)
+	wantErr(t, err, "busy")
+}

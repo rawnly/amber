@@ -24,6 +24,11 @@ func (e *Engine) check(ctx context.Context, p *amber.Plugin, emit Emit) (Check, 
 		emit = func(Event) {}
 	}
 	rep := reporter{plugin: p.Name, op: "check", emit: emit}
+	release, err := acquire(p)
+	if err != nil {
+		return c, err
+	}
+	defer release()
 	head, err := revParse(ctx, p.Dir, "HEAD")
 	if err != nil {
 		return c, err

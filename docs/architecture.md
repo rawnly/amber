@@ -80,7 +80,7 @@ To install, Amber treats a checkout containing `.git/HEAD` as installed and refu
 
 An unversioned checkout on a branch updates with `git pull --ff-only`. A versioned checkout fetches tags, replacing any local tag that upstream moved (a re-released version), and checks out the resolved ref detached. An unversioned detached checkout, for example after a restore, must be clean; Amber fetches, reads `refs/remotes/origin/HEAD`, and advances only when the current commit is its ancestor. Restore needs a lock entry, installs a missing checkout at the locked commit, fetches without tags when the commit is missing, refuses dirty checkouts, and checks out the locked commit detached. Amber never resets or discards local changes.
 
-Network Git commands set `GIT_TERMINAL_PROMPT=0` and stream `--progress` output to the window; they time out after 10 minutes, local Git commands after one. `outdated` fetches (tags only for a versioned plugin, following moved ones), and computes the ref an update would use (the resolved version, the branch upstream, or `origin/HEAD`) without checking anything out or touching the lockfile.
+Network Git commands set `GIT_TERMINAL_PROMPT=0` and stream `--progress` output to the window; they time out after 10 minutes, local Git commands after one. `outdated` takes the plugin guard, fetches (tags only for a versioned plugin, following moved ones), and computes the ref an update would use (the resolved version, the branch upstream, or `origin/HEAD`) without checking anything out or touching the lockfile.
 
 ### Version resolution
 
