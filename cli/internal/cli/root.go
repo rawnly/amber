@@ -9,6 +9,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/spf13/cobra"
 
 	"github.com/rawnly/amber/cli/internal/ui"
@@ -32,6 +34,15 @@ func Execute() int {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.NoArgs,
+		PersistentPreRun: func(*cobra.Command, []string) {
+			// Plain output on a terminal follows its background and colour
+			// count. The window asks the terminal again itself; pipes get no
+			// colours at all.
+			ui.SetColorProfile(colorprofile.Detect(os.Stdout, os.Environ()))
+			if interactive() {
+				ui.SetDarkBackground(lipgloss.HasDarkBackground(os.Stdin, os.Stdout))
+			}
+		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if g.plain || !interactive() {
 				return runList(cmd.Context(), g, false)

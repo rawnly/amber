@@ -185,7 +185,7 @@ func newModel(opts Options) *model {
 }
 
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.spin.Tick, m.connect(), m.listen())
+	return tea.Batch(tea.RequestBackgroundColor, m.spin.Tick, m.connect(), m.listen())
 }
 
 func (m *model) connect() tea.Cmd {
@@ -377,6 +377,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		return m, nil
+
+	case tea.BackgroundColorMsg:
+		SetDarkBackground(msg.IsDark())
+		m.spin.Style = styleAccent
+		return m, nil
+
+	case tea.ColorProfileMsg:
+		SetColorProfile(msg.Profile)
+		m.spin.Style = styleAccent
 		return m, nil
 
 	case spinner.TickMsg:

@@ -138,7 +138,7 @@ func (m *model) render() string {
 }
 
 func (m *model) renderHeader(w int) string {
-	title := styleTitle.Render("amber")
+	title := styleTitle.Render(iconBrand + " amber")
 	if m.opts.Version != "" {
 		title += " " + styleDim.Render(m.opts.Version)
 	}

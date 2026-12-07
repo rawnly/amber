@@ -1,4 +1,10 @@
-<h1 align="center">Amber</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-header-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/readme-header-light.png">
+    <img src="assets/brand/readme-header-light.png" alt="Amber">
+  </picture>
+</p>
 
 <p align="center">
   A plugin manager for <a href="https://www.superlogical.com/rex">Rex</a>, in the style of lazy.nvim.<br>
@@ -409,7 +415,7 @@ Start with `amber doctor`.
 
 ## 🤝 Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, tests, and the release process.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, tests, and the release process, and [docs/brand.md](docs/brand.md) for the logo, colours, and tone.
 
 ## 💡 Inspiration
 
