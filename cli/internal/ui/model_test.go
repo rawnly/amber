@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -162,16 +163,196 @@ func TestKeysRunOnePlugin(t *testing.T) {
 	}
 }
 
+func TestActionsViewListsPluginsAndFiles(t *testing.T) {
+	b := &fakeBackend{}
+	s := testSession(b)
+	s.Info.Actions = []amber.ActionInfo{
+		{Name: "smart_splits_focus", Title: "Smart Splits: Focus Pane", Description: "Focus the pane in a direction.",
+			Args: "direction, key?", Kind: amber.ActionFromPlugin, Source: "rawnly/smart-splits-backend-rex"},
+		{Name: "popup", Title: "Toggle Popup", Kind: amber.ActionFromFile, Source: "/cfg/actions/popup.lua"},
+	}
+	m := newTestModel(b, OpNone)
+	drive(t, m, connectedMsg{s: s})
+	drive(t, m, tea.KeyPressMsg{Code: 'A', Text: "A"})
+	if m.view != viewActions {
+		t.Fatalf("view = %d, want actions", m.view)
+	}
+	out := ansi.Strip(m.render())
+	for _, want := range []string{
+		"Actions (A)", "Actions: 2", "Plugins: 1", "Files: 1",
+		"rawnly/smart-splits-backend-rex", "Smart Splits: Focus Pane", "smart_splits_focus",
+		"direction, key?", "Focus the pane in a direction.",
+		"from /cfg/actions/popup.lua", "Toggle Popup",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("actions view is missing %q", want)
+		}
+	}
+	drive(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.view != viewHome {
+		t.Fatalf("esc left the actions view: view = %d", m.view)
+	}
+}
+
+func TestActionsViewShowsFiveThenExpands(t *testing.T) {
+	b := &fakeBackend{}
+	s := testSession(b)
+	add := func(kind, source, prefix string, n int) {
+		for i := 1; i <= n; i++ {
+			s.Info.Actions = append(s.Info.Actions, amber.ActionInfo{
+				Name:  fmt.Sprintf("%s_%d", prefix, i),
+				Title: fmt.Sprintf("%s %d", prefix, i),
+				Kind:  kind, Source: source,
+			})
+		}
+	}
+	add(amber.ActionFromPlugin, "DeepanshuMishraa/leaf", "leaf", 7)
+	add(amber.ActionFromFile, "/cfg/actions/notes.lua", "note", 6)
+	m := newTestModel(b, OpNone)
+	drive(t, m, connectedMsg{s: s})
+	drive(t, m, tea.KeyPressMsg{Code: 'A', Text: "A"})
+
+	out := ansi.Strip(m.render())
+	for _, want := range []string{"DeepanshuMishraa/leaf (7)", "leaf 1", "leaf 5", "note 1", "note 5"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("collapsed view is missing %q:\n%s", want, out)
+		}
+	}
+	for _, hidden := range []string{"leaf 6", "note 6"} {
+		if strings.Contains(out, hidden) {
+			t.Fatalf("collapsed view shows %q:\n%s", hidden, out)
+		}
+	}
+	if !strings.Contains(out, "… 2 more · enter to expand") || !strings.Contains(out, "… 1 more · enter to expand") {
+		t.Fatalf("collapsed view has no expander:\n%s", out)
+	}
+
+	drive(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if out := ansi.Strip(m.render()); !strings.Contains(out, "leaf 7") || strings.Contains(out, "… 2 more") || !strings.Contains(out, "… 1 more") {
+		t.Fatalf("enter did not expand only the first source:\n%s", out)
+	}
+
+	drive(t, m, tea.KeyPressMsg{Code: 'j', Text: "j"})
+	drive(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	out = ansi.Strip(m.render())
+	if !strings.Contains(out, "note 6") || strings.Contains(out, "enter to expand") {
+		t.Fatalf("the second source did not expand:\n%s", out)
+	}
+
+	drive(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if out := ansi.Strip(m.render()); strings.Contains(out, "note 6") || !strings.Contains(out, "… 1 more") {
+		t.Fatalf("enter did not collapse again:\n%s", out)
+	}
+}
+
+func TestActionsViewKeepsItsOwnCursor(t *testing.T) {
+	b := &fakeBackend{}
+	s := testSession(b)
+	s.Info.Actions = []amber.ActionInfo{
+		{Name: "a_one", Title: "A One", Kind: amber.ActionFromPlugin, Source: "rawnly/bracco"},
+		{Name: "b_one", Title: "B One", Kind: amber.ActionFromPlugin, Source: "rawnly/sex"},
+	}
+	m := newTestModel(b, OpNone)
+	drive(t, m, connectedMsg{s: s})
+	first := m.current().p.Name
+
+	drive(t, m, tea.KeyPressMsg{Code: 'A', Text: "A"})
+	drive(t, m, tea.KeyPressMsg{Code: 'j', Text: "j"})
+	if m.actionCursor != 1 {
+		t.Fatalf("actionCursor = %d, want 1", m.actionCursor)
+	}
+	drive(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.cursor != 0 || m.current().p.Name != first {
+		t.Fatalf("the actions cursor moved the plugin cursor to %q", m.current().p.Name)
+	}
+}
+
+func TestActionsViewPagesToTheEndOfALongSource(t *testing.T) {
+	b := &fakeBackend{}
+	s := testSession(b)
+	for i := 1; i <= 24; i++ {
+		s.Info.Actions = append(s.Info.Actions, amber.ActionInfo{
+			Name:        fmt.Sprintf("leaf_%d", i),
+			Title:       fmt.Sprintf("Leaf %d", i),
+			Description: fmt.Sprintf("What leaf %d does.", i),
+			Kind:        amber.ActionFromPlugin,
+			Source:      "DeepanshuMishraa/leaf",
+		})
+	}
+	m := newTestModel(b, OpNone)
+	drive(t, m, connectedMsg{s: s})
+	drive(t, m, tea.KeyPressMsg{Code: 'A', Text: "A"})
+	drive(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // expand the only source
+	if out := ansi.Strip(m.render()); strings.Contains(out, "leaf_24") {
+		t.Fatal("the whole source is already on screen; the test proves nothing")
+	}
+	for range 4 {
+		drive(t, m, tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+	}
+	out := ansi.Strip(m.render())
+	if !strings.Contains(out, "leaf_24") {
+		t.Fatalf("paging down never reaches the last action:\n%s", out)
+	}
+	if m.scroll == 0 {
+		t.Fatal("paging did not scroll")
+	}
+	// The cursor keys take the scroll back to the cursor.
+	drive(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
+	if out := ansi.Strip(m.render()); !strings.Contains(out, "DeepanshuMishraa/leaf (24)") {
+		t.Fatalf("g did not scroll back to the first source:\n%s", out)
+	}
+}
+
+func TestReloadReplacesTheActionList(t *testing.T) {
+	b := &fakeBackend{}
+	s := testSession(b)
+	s.Info.Actions = []amber.ActionInfo{{Name: "gone_soon", Title: "Gone Soon", Kind: amber.ActionFromFile, Source: "/cfg/actions/a.lua"}}
+	m := newTestModel(b, OpNone)
+	drive(t, m, connectedMsg{s: s})
+	m.session.Reload = s.Reload
+	drive(t, m, reloadMsg{info: &amber.Info{Actions: []amber.ActionInfo{
+		{Name: "fresh", Title: "Fresh", Kind: amber.ActionFromFile, Source: "/cfg/actions/b.lua"},
+	}}})
+
+	drive(t, m, tea.KeyPressMsg{Code: 'A', Text: "A"})
+	out := ansi.Strip(m.render())
+	if !strings.Contains(out, "Fresh") || strings.Contains(out, "Gone Soon") {
+		t.Fatalf("reload did not replace the actions:\n%s", out)
+	}
+}
+
+func TestActionsViewSaysWhenThereAreNone(t *testing.T) {
+	m := newTestModel(&fakeBackend{}, OpNone)
+	drive(t, m, connectedMsg{s: testSession(&fakeBackend{})})
+	drive(t, m, tea.KeyPressMsg{Code: 'A', Text: "A"})
+	if out := ansi.Strip(m.render()); !strings.Contains(out, "No plugin or action file registered an action.") {
+		t.Fatalf("empty actions view: %s", out)
+	}
+}
+
 func TestRenderFitsWidth(t *testing.T) {
 	b := &fakeBackend{}
 	m := newTestModel(b, OpNone)
 	m.width = 60
-	drive(t, m, connectedMsg{s: testSession(b)})
-	for i, line := range strings.Split(m.render(), "\n") {
-		if w := lipgloss.Width(line); w > 60 {
-			t.Errorf("line %d is %d cells wide: %q", i, w, line)
+	s := testSession(b)
+	s.Info.Actions = []amber.ActionInfo{
+		{Name: "leaf_pr", Title: "Leaf: Pull Requests & Issues", Description: strings.Repeat("A long description of what this action does. ", 4),
+			Args: "target", Kind: amber.ActionFromPlugin, Source: "DeepanshuMishraa/leaf"},
+		{Name: "popup", Title: "Toggle Popup", Kind: amber.ActionFromFile,
+			Source: "/Users/someone/.config/rex/actions/a-very-long-directory-name/popup.lua"},
+	}
+	drive(t, m, connectedMsg{s: s})
+	check := func(name string) {
+		t.Helper()
+		for i, line := range strings.Split(m.render(), "\n") {
+			if w := lipgloss.Width(line); w > 60 {
+				t.Errorf("%s: line %d is %d cells wide: %q", name, i, w, line)
+			}
 		}
 	}
+	check("home")
+	drive(t, m, tea.KeyPressMsg{Code: 'A', Text: "A"})
+	check("actions")
 }
 
 // slowBackend holds a job until cancelled, then takes a moment to clean up.

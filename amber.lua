@@ -14,7 +14,8 @@ local loader = assert(loadfile(directory .. "amber/loader.lua"))(util)
 local lock = assert(loadfile(directory .. "amber/lock.lua"))(util)
 local build = assert(loadfile(directory .. "amber/build.lua"))(util)
 local imports = assert(loadfile(directory .. "amber/import.lua"))(util)
-local register_action, load_plugin = loader.register_action, loader.load_plugin
+local record = assert(loadfile(directory .. "amber/actions.lua"))()
+local capture, load_plugin = record.capture, loader.load_plugin
 
 ---@param config? AmberConfig
 function M.setup(config)
@@ -156,6 +157,9 @@ function M.setup(config)
   end
   -- Data operations the amber command calls through the single `amber` action.
   local ops = {}
+  -- Actions registered by plugins (during setup) and by action files, in that
+  -- order, reported by the info operation so the window can list them.
+  local action_rows = {}
   local function cli_action(action, title, subcommand, optional)
     rex.action({
       name = action,
@@ -253,6 +257,7 @@ function M.setup(config)
       lockfile = lockfile,
       state_root = state_root,
       plugins = {},
+      actions = {},
     }
     for _, plugin in ipairs(plugins) do
       local row = {
@@ -277,6 +282,12 @@ function M.setup(config)
           or { type = "lua" }
       end
       info.plugins[#info.plugins + 1] = row
+      for _, action in ipairs(plugin.actions or {}) do
+        info.actions[#info.actions + 1] = action
+      end
+    end
+    for _, row in ipairs(action_rows) do
+      info.actions[#info.actions + 1] = row
     end
     if not lock_data then
       info.lock_error = lock_error
@@ -401,13 +412,19 @@ function M.setup(config)
       plugin.load_error = "build has not run for the locked commit; run amber build"
       rex.log("warn", "amber: " .. plugin.name .. ": " .. plugin.load_error)
     else
-      load_plugin(plugin, context)
+      load_plugin(plugin, context, capture)
+    end
+    -- Tag what setup registered so the window can group actions by plugin.
+    for _, action in ipairs(plugin.actions or {}) do
+      action.kind, action.source = "plugin", plugin.name
     end
   end
 
   each_import(config.actions, function(name)
     if name then
-      imports.actions(name, import_base)
+      for _, row in ipairs(imports.actions(name, import_base, capture)) do
+        action_rows[#action_rows + 1] = row
+      end
     else
       rex.log("error", "amber: actions entries must be { import = ... }")
     end

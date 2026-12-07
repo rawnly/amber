@@ -20,8 +20,10 @@
 ---@class RexAction
 ---@field name string
 ---@field title string
+---@field description? string A longer explanation for the command palette
 ---@field category? string
----@field args? table<string, string>
+---@field args? table<string, string>|table Argument types, or a JSON Schema
+---@field keywords? string
 ---@field run fun(ctx: table, args: RexActionArgs): table
 
 ---@class RexJson

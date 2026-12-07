@@ -33,7 +33,8 @@ table.insert(package.loaders, 2, plugin_searcher)
 
 ---@param plugin AmberPlugin
 ---@param context? AmberPluginContext
-local function load_plugin(plugin, context)
+---@param capture? fun(fn: fun()): AmberActionRow[] Records the actions setup registers
+local function load_plugin(plugin, context, capture)
   if not plugin.enabled then
     plugin.load_status = "disabled"
     return
@@ -77,7 +78,19 @@ local function load_plugin(plugin, context)
       type(module) == "table" and type(module.setup) == "function",
       plugin.main .. " must return a table with setup(opts, ctx)"
     )
-    module.setup(plugin.opts, context)
+    local setup = function()
+      module.setup(plugin.opts, context)
+    end
+    if capture then
+      -- A failed setup records nothing: the plugin shows the error instead.
+      local rows, err = capture(setup)
+      if err then
+        error(err, 0)
+      end
+      plugin.actions = rows
+    else
+      setup()
+    end
   end)
   if not ok then
     plugin.load_status, plugin.load_error = "error", tostring(load_err)

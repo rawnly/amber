@@ -728,6 +728,8 @@ test("explains a missing session or CLI", function(amber, actions, logs)
 end)
 
 test("imports plugin specs and actions from directories", function(amber, actions, logs)
+  -- The stub's rex.action, which every plugin and file must leave in place.
+  local original_action = rex.action
   amber.setup({
     root = root,
     plugins = { { import = root .. "/imports/specs" }, { import = "x", main = "y" } },
@@ -739,6 +741,9 @@ test("imports plugin specs and actions from directories", function(amber, action
   assert(report["erin/one"] and report["erin/two"])
   assert(actions.set_one.category == "Git" and actions.set_two.category == "Own")
   assert(actions.list_one and actions.self_one)
+  -- A broken file must still leave rex.action as it found it.
+  assert(actions.after_error)
+  assert(rex.action == original_action, "rex.action was not restored")
   local lines = {}
   for _, log in ipairs(logs) do
     lines[#lines + 1] = log[2]
@@ -749,6 +754,64 @@ test("imports plugin specs and actions from directories", function(amber, action
   assert(text:match("actions/d%.lua: .*must return nothing"), text)
   assert(text:match("actions entries must be"), text)
   assert(text:match("import " .. root:gsub("%p", "%%%0") .. "/nope: "), text)
+end)
+
+test("reports the actions plugins and action files register", function(amber, actions)
+  amber.setup({
+    root = root,
+    plugins = { "frank/actioned", "alice/example" },
+    actions = { { import = root .. "/imports/actions" } },
+  })
+  local info = actions.amber.run({}, { op = "info" })
+  local rows, by_name = info.actions, {}
+  for _, row in ipairs(rows) do
+    by_name[row.name] = row
+  end
+
+  -- Plugin actions come first, tagged with the plugin that registered them.
+  assert(rows[1].name == "frank_one" and rows[2].name == "frank_two", "order")
+  local one = by_name.frank_one
+  assert(one.kind == "plugin" and one.source == "frank/actioned")
+  assert(one.title == "Frank: One" and one.description == "Does the first thing.")
+  assert(one.args == "force?, plugin?", tostring(one.args))
+  assert(by_name.frank_two.kind == "plugin" and by_name.frank_two.description == nil)
+
+  -- Action files follow, tagged with the file that declared them.
+  local function source(name)
+    return tostring(by_name[name] and by_name[name].source)
+  end
+  assert(source("set_one"):match("imports/actions/a%.lua$"), source("set_one"))
+  assert(by_name.set_one.kind == "file" and by_name.set_one.title == "One")
+  assert(by_name.set_one.category == "Git" and by_name.set_two.category == "Own")
+  assert(source("list_one"):match("imports/actions/b%.lua$"), source("list_one"))
+  assert(source("self_one"):match("imports/actions/c%.lua$"), source("self_one"))
+  assert(source("after_error"):match("imports/actions/e%.lua$"), source("after_error"))
+  assert(by_name.after_error.description == "Registered after a broken file.")
+
+  -- A file that registers and then raises keeps its action: Rex keeps it too.
+  assert(by_name.pre_error and by_name.pre_error.kind == "file", "pre_error missing")
+
+  -- Amber's own actions are the window, not something to list.
+  assert(by_name.amber == nil and by_name.amber_install == nil)
+end)
+
+test("lists no actions for a plugin whose setup fails", function(amber, actions)
+  amber.setup({
+    root = root,
+    plugins = { "gina/timid" },
+    actions = { { import = root .. "/imports/actions" } },
+  })
+  local info = actions.amber.run({}, { op = "info" })
+  local names = {}
+  for _, row in ipairs(info.actions) do
+    names[row.name] = true
+  end
+  -- setup registered one action before raising, and the plugin reports the error.
+  assert(not names.timid_one, "an action from a failed setup was listed")
+  assert(names.pre_error, "the action files did not load after a failed setup")
+  assert(
+    info.plugins[1].load_status == "error" and info.plugins[1].load_error:match("setup exploded")
+  )
 end)
 
 print("tests passed")

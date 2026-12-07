@@ -124,6 +124,15 @@ printf 'built.txt\n' >"$E/work/bob/tools/.gitignore"
 publish "$E/work/bob/tools" "tools 1"
 
 step "scratch Rex server"
+mkdir -p "$E/actions"
+cat >"$E/actions/notes.lua" <<'LUA'
+return {
+  category = "Notes",
+  actions = {
+    { name = "note_one", title = "Note One", description = "A note from an action file." },
+  },
+}
+LUA
 cat >"$E/init.lua" <<EOF
 local amber = dofile("$amber_dir/amber.lua")
 amber.setup({
@@ -134,6 +143,7 @@ amber.setup({
     { "bob/tools", main = "tools", build = "echo built > built.txt" },
     { "carol/off", main = "off", enabled = false },
   },
+  actions = { { import = "$E/actions" } },
 })
 EOF
 mkdir -p "$E/state"
@@ -225,6 +235,31 @@ $screen"
 done
 expect "alice/hello" "$screen"
 expect "bob/tools" "$screen"
+
+step "the actions view lists what plugins and action files registered"
+rex send -s e2e -b "$block" A
+i=0
+while :; do
+  screen=$(rex capture -s e2e -b "$block" 2>&1 || true)
+  case $screen in
+  *"Actions: 3"*) break ;;
+  esac
+  i=$((i + 1))
+  [ "$i" -le 50 ] || fail "the actions view did not render; the pane shows:
+$screen"
+  sleep 0.2
+done
+expect "Plugins: 2" "$screen"
+expect "Files: 1" "$screen"
+expect "hello ping" "$screen"
+expect "hello_ping" "$screen"
+expect "tools ping" "$screen"
+expect "Note One" "$screen"
+expect "note_one" "$screen"
+expect "A note from an action file." "$screen"
+expect "notes.lua" "$screen"
+rex send -s e2e -b "$block" q
+
 rex send -s e2e -b "$block" q
 i=0
 while rex session inspect e2e --json | grep -q floating; do
