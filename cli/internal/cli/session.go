@@ -5,6 +5,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/charmbracelet/x/term"
+
 	"github.com/rawnly/amber/cli/internal/amber"
 	"github.com/rawnly/amber/cli/internal/engine"
 	"github.com/rawnly/amber/cli/internal/rex"
@@ -62,7 +64,9 @@ func interactive() bool {
 	return isTerminal(os.Stdout) && isTerminal(os.Stdin)
 }
 
+// isTerminal reports whether f is a terminal. A character-device check is not
+// enough: /dev/null is one too, and a redirected run must print lines instead
+// of opening the window.
 func isTerminal(f *os.File) bool {
-	fi, err := f.Stat()
-	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+	return term.IsTerminal(f.Fd())
 }
