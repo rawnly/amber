@@ -443,3 +443,47 @@ func TestCheckResultReplacesAnEarlierUpdate(t *testing.T) {
 		t.Errorf("the row still shows the earlier update:\n%s", out)
 	}
 }
+
+func TestRenderFitsWidthWithCounters(t *testing.T) {
+	b := &fakeBackend{}
+	m := newTestModel(b, OpNone)
+	m.width, m.height = 60, 40
+	drive(t, m, connectedMsg{s: testSession(b)})
+	m.byName["rawnly/sex"].err, m.byName["rawnly/sex"].errOp = errors.New("not possible to fast-forward, aborting"), OpUpdate
+	for i, line := range strings.Split(m.render(), "\n") {
+		if w := lipgloss.Width(line); w > 60 {
+			t.Errorf("line %d is %d cells wide: %q", i, w, ansi.Strip(line))
+		}
+	}
+}
+
+func TestRenderFitsWidthWithAnUnbreakablePath(t *testing.T) {
+	m := newModel(Options{})
+	m.width, m.height = 80, 24
+	m.connErr = errors.New("dial unix " + strings.Repeat("/very-long-path-segment", 8) + "/control.sock: connect: no such file or directory")
+	for i, line := range strings.Split(m.render(), "\n") {
+		if w := lipgloss.Width(line); w > 80 {
+			t.Errorf("line %d is %d cells wide: %q", i, w, ansi.Strip(line))
+		}
+	}
+}
+
+// A plugin that is missing its module carries the module tree path in
+// LoadError; the details view wraps it at w-20 and cannot break the path.
+func TestRenderFitsWidthWithAMissingPluginsPath(t *testing.T) {
+	b := &fakeBackend{}
+	m := newTestModel(b, OpNone)
+	m.width, m.height = 80, 40
+	s := testSession(b)
+	s.Info.Root = "/Users/federicovitale/.local/share/rex/plugins"
+	s.Info.Plugins[1].Dir = s.Info.Root + "/rawnly/smart-splits-backend-rex"
+	s.Info.Plugins[1].LoadStatus = "missing"
+	s.Info.Plugins[1].LoadError = "module smart_splits not found in " + s.Info.Plugins[1].Dir + "/rex/lua"
+	drive(t, m, connectedMsg{s: s})
+	m.byName["rawnly/sex"].expanded = true
+	for i, line := range strings.Split(m.render(), "\n") {
+		if w := lipgloss.Width(line); w > 80 {
+			t.Errorf("line %d is %d cells wide: %q", i, w, ansi.Strip(line))
+		}
+	}
+}

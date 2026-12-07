@@ -251,9 +251,9 @@ func (m *model) renderStats() string {
 }
 
 func (m *model) renderHome(w int) ([]string, int) {
-	lines := []string{m.renderStats()}
+	lines := []string{truncate(m.renderStats(), w-1)}
 	if root := m.session.Info.Root; root != "" {
-		lines = append(lines, "  "+styleFaint.Render(root))
+		lines = append(lines, truncate("  "+styleFaint.Render(root), w-1))
 	}
 	if len(m.rows) == 0 {
 		return append(lines, "", "  "+styleDim.Render("No plugins declared. Add them to amber.setup{ plugins = { … } } in your Rex config.")), -1
@@ -388,8 +388,10 @@ func resultDetail(res *engine.Result) string {
 
 func (m *model) renderDetails(r *row, w int) []string {
 	indent := "       "
+	// The value is cut to what is left of the line: a checkout path or a build
+	// command is longer than the window more often than not.
 	kv := func(k, v string) string {
-		return indent + styleDim.Render(fmt.Sprintf("%-9s", k)) + " " + v
+		return indent + styleDim.Render(fmt.Sprintf("%-9s", k)) + " " + truncate(v, w-17)
 	}
 	var lines []string
 	if r.p.URL != "" && !r.p.LocalPath {
@@ -746,8 +748,18 @@ func wrap(s string, width int) []string {
 		for _, word := range strings.Fields(para) {
 			if line != "" && len(line)+1+len(word) > width {
 				out = append(out, line)
-				line = word
-			} else if line == "" {
+				line = ""
+			}
+			// A single token can be wider than the line, such as a long path;
+			// break it rather than emit a line the window cannot show.
+			for len(word) > width {
+				out = append(out, word[:width])
+				word = word[width:]
+			}
+			if word == "" {
+				continue
+			}
+			if line == "" {
 				line = word
 			} else {
 				line += " " + word
