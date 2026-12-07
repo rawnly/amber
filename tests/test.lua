@@ -867,4 +867,25 @@ test("expands a leading ~ to $HOME in paths", function(amber, actions, logs)
   assert(ok, err)
 end)
 
+test("ignores empty and relative XDG directories", function(amber, actions)
+  local getenv = os.getenv
+  local env = {}
+  ---@diagnostic disable-next-line: duplicate-set-field
+  os.getenv = function(name)
+    if env[name] ~= nil then
+      return env[name]
+    end
+    return getenv(name)
+  end
+  local ok, err = pcall(function()
+    env = { HOME = root, XDG_DATA_HOME = "", XDG_STATE_HOME = "state" }
+    amber.setup({ plugins = {} })
+    local info = actions.amber.run({}, { op = "info" })
+    assert(info.root == root .. "/.local/share/rex/plugins", info.root)
+    assert(info.state_root == root .. "/.local/state/rex/amber", info.state_root)
+  end)
+  os.getenv = getenv
+  assert(ok, err)
+end)
+
 print("tests passed")

@@ -20,10 +20,10 @@ local capture, load_plugin = record.capture, loader.load_plugin
 ---@param config? AmberConfig
 function M.setup(config)
   config = config or {}
-  local home = os.getenv("HOME")
+  local home = util.env_path("HOME")
   local root = util.expand_home(config.root)
     or (
-      (os.getenv("XDG_DATA_HOME") or (assert(home, "HOME is not set") .. "/.local/share"))
+      (util.env_path("XDG_DATA_HOME") or (assert(home, "HOME is not set") .. "/.local/share"))
       .. "/rex/plugins"
     )
   if type(root) ~= "string" or root:sub(1, 1) ~= "/" then
@@ -35,7 +35,7 @@ function M.setup(config)
     return
   end
 
-  local config_home = os.getenv("XDG_CONFIG_HOME") or (home and home .. "/.config")
+  local config_home = util.env_path("XDG_CONFIG_HOME") or (home and home .. "/.config")
   local config_path = os.getenv("REX_CONFIG")
   local config_dir = config_path and config_path:match("^(.*)/[^/]+$")
   local lockfile = util.expand_home(config.lockfile)
@@ -53,7 +53,7 @@ function M.setup(config)
   end
 
   -- Per-plugin state directories are only named here; plugins create them.
-  local state_home = os.getenv("XDG_STATE_HOME") or (home and home .. "/.local/state")
+  local state_home = util.env_path("XDG_STATE_HOME") or (home and home .. "/.local/state")
   local state_root = state_home and state_home .. "/rex/amber"
   -- Install prefix shared by every plugin's build, so binaries land in one
   -- bin directory the user puts on PATH once. Owner names cannot start with a

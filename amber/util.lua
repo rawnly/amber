@@ -31,6 +31,18 @@ local function exists(path)
   return false
 end
 
+-- An environment variable that holds an absolute path. Empty or relative
+-- values count as unset, as the XDG Base Directory spec requires.
+---@param name string
+---@return string?
+local function env_path(name)
+  local value = os.getenv(name)
+  if value and value:sub(1, 1) == "/" then
+    return value
+  end
+  return nil
+end
+
 -- Expands a leading `~` or `~/` to $HOME. Anything else, `~user` included, is
 -- returned unchanged, so absolute-path checks still reject it.
 ---@generic T
@@ -40,8 +52,8 @@ local function expand_home(path)
   if type(path) ~= "string" or (path ~= "~" and path:sub(1, 2) ~= "~/") then
     return path
   end
-  local home = os.getenv("HOME")
-  if not home or home == "" then
+  local home = env_path("HOME")
+  if not home then
     return path
   end
   return home .. path:sub(2)
@@ -50,5 +62,6 @@ end
 ---@class AmberUtil
 ---@field run fun(argv: string[], opts?: RexExecOptions): RexExecResult?, string?
 ---@field exists fun(path: string): boolean
+---@field env_path fun(name: string): string?
 ---@field expand_home fun(path: any): any
-return { run = run, exists = exists, expand_home = expand_home }
+return { run = run, exists = exists, env_path = env_path, expand_home = expand_home }
