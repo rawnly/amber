@@ -55,8 +55,15 @@ local function load_plugin(plugin, context)
     rex.log("error", "amber: " .. plugin.name .. ": " .. plugin.load_error)
     return
   end
-  local rex_dir = source_dir .. "/rex/lua"
-  local lua_dir = exists(rex_dir) and rex_dir or (source_dir .. "/lua")
+  -- Prefer rex/lua, then lua. Only when neither exists, a module placed
+  -- directly in rex/ (a single-file Rex integration) is used.
+  local lua_dir = source_dir .. "/rex/lua"
+  if not exists(lua_dir) then
+    lua_dir = source_dir .. "/lua"
+    if not exists(lua_dir) and exists(source_dir .. "/rex") then
+      lua_dir = source_dir .. "/rex"
+    end
+  end
   if
     not exists(lua_dir .. "/" .. relative .. ".lua")
     and not exists(lua_dir .. "/" .. relative .. "/init.lua")
@@ -73,11 +80,16 @@ local function load_plugin(plugin, context)
     end
     module_roots[plugin.main] = lua_dir
     local module = require(plugin.main)
-    assert(
-      type(module) == "table" and type(module.setup) == "function",
-      plugin.main .. " must return a table with setup(opts, ctx)"
-    )
-    module.setup(plugin.opts, context)
+    -- A module without setup did its work when required, such as registering
+    -- actions; it cannot receive opts.
+    if type(module) == "table" and type(module.setup) == "function" then
+      module.setup(plugin.opts, context)
+    elseif next(plugin.opts) ~= nil then
+      rex.log(
+        "warn",
+        "amber: " .. plugin.name .. ": " .. plugin.main .. " has no setup; opts ignored"
+      )
+    end
   end)
   if not ok then
     plugin.load_status, plugin.load_error = "error", tostring(load_err)

@@ -29,7 +29,7 @@ local function test(name, fn)
   end
   package.loaded.example, package.loaded.shared, package.loaded.keys, package.loaded.tools =
     nil, nil, nil, nil
-  package.loaded.built, package.loaded.plain = nil, nil
+  package.loaded.built, package.loaded.plain, package.loaded.scripted = nil, nil, nil
   _G.built_ctx, _G.plain_ctx = nil, nil
   _G.plugin_message = nil
   _G.subdir_message = nil
@@ -256,6 +256,18 @@ test("prefers Rex modules without falling back for submodules", function(amber)
   ---@diagnostic disable-next-line: undefined-field
   assert(_G.shared_source == "rex")
   assert(not pcall(require, "shared.missing"))
+end)
+
+test("loads a module from rex/ that has no setup", function(amber, actions, logs)
+  amber.setup({ root = root, plugins = { "fran/scripted" } })
+  assert(actions.scripted, "requiring the module must register its action")
+  assert(actions.amber.run({}, { op = "info" }).plugins[1].load_status == "loaded")
+  for _, entry in ipairs(logs) do
+    assert(not entry[2]:match("scripted"), entry[2])
+  end
+  package.loaded.scripted = nil
+  amber.setup({ root = root, plugins = { { "fran/scripted", opts = { a = 1 } } } })
+  assert(logs[#logs][1] == "warn" and logs[#logs][2]:match("has no setup; opts ignored"))
 end)
 
 test("warns when a checkout does not match its version", function(amber, _, logs, _, behavior)
