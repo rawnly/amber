@@ -929,4 +929,26 @@ test(
   end
 )
 
+test("a plugins value that is not a list is logged, not raised", function(amber, _, logs)
+  local ok, err = pcall(amber.setup, { root = root, install = "manual", plugins = "alice/example" })
+  assert(ok, "setup raised out of the Rex config instead of logging: " .. tostring(err))
+  assert(logs[#logs] and logs[#logs][1] == "error", "no diagnostic for a non-list plugins value")
+end)
+
+test(
+  "a plugins table that is not a list is logged, not silently dropped",
+  function(amber, actions, logs)
+    local before = #logs
+    amber.setup({ root = root, install = "manual", plugins = { import = root .. "/imports/specs" } })
+    local declared = #actions.amber.run({}, { op = "info" }).plugins
+    local errors = 0
+    for i = before + 1, #logs do
+      if logs[i][1] == "error" then
+        errors = errors + 1
+      end
+    end
+    assert(declared > 0 or errors > 0, "a { import = ... } plugins table was silently dropped")
+  end
+)
+
 print("tests passed")

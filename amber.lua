@@ -62,8 +62,27 @@ function M.setup(config)
 
   -- Imports resolve like the lockfile: next to $REX_CONFIG, else the default config directory.
   local import_base = config_dir or (config_home and config_home .. "/rex")
-  local function each_import(list, fn)
-    for _, entry in ipairs(list or {}) do
+  local function each_import(what, list, fn)
+    if list == nil then
+      return
+    end
+    if type(list) ~= "table" then
+      rex.log("error", "amber: " .. what .. " must be a list")
+      return
+    end
+    -- A spec written where the list belongs, such as `plugins = { import = … }`
+    -- or `plugins = { "owner/repo", opts = … }`, would otherwise be silently
+    -- dropped or half read.
+    for key in pairs(list) do
+      if type(key) ~= "number" then
+        rex.log(
+          "error",
+          "amber: " .. what .. " must be a list; write an import as { { import = … } }"
+        )
+        return
+      end
+    end
+    for _, entry in ipairs(list) do
       if type(entry) == "table" and entry.import ~= nil then
         if next(entry, next(entry)) ~= nil then
           rex.log("error", "amber: an import entry takes only the import field")
@@ -77,7 +96,7 @@ function M.setup(config)
   end
 
   local specs = {}
-  each_import(config.plugins, function(name, spec)
+  each_import("plugins", config.plugins, function(name, spec)
     for _, item in ipairs(name and imports.specs(name, import_base) or { spec }) do
       specs[#specs + 1] = item
     end
@@ -429,7 +448,7 @@ function M.setup(config)
     end
   end
 
-  each_import(config.actions, function(name)
+  each_import("actions", config.actions, function(name)
     if name then
       for _, row in ipairs(imports.actions(name, import_base, capture)) do
         action_rows[#action_rows + 1] = row

@@ -259,7 +259,7 @@ amber.setup({
 - Files load in filename order, after Amber lists the directory with `ls`. Files whose name starts with `_` are skipped, so you can keep helpers there and `require` them.
 - A plugin file returns one spec or a list of specs. Imported specs go where the import entry is and follow the usual rules.
 - An action file returns nothing (it called `rex.action` itself), a list of action definitions, or `{ category = "Git", actions = { ... } }`. The category is applied to actions that do not set their own. Actions load after all plugins.
-- Each file runs in its own protected call. A broken file is logged as `amber: <path>: <error>` and the other files still load. An import entry takes only the `import` field.
+- Each file runs in its own protected call. A broken file is logged as `amber: <path>: <error>` and the other files still load. An import entry takes only the `import` field, and goes inside the list: `plugins = { { import = "plugins" } }`. A `plugins` or `actions` value that is not a list, such as `plugins = { import = "plugins" }`, is logged as an error and ignored.
 
 For example, with this layout next to your Rex config:
 
