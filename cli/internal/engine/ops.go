@@ -130,7 +130,9 @@ func (e *Engine) run(ctx context.Context, op Op, p *amber.Plugin, emit Emit) (Re
 		// The lockfile may come from a machine that updated past this clone.
 		if _, err := revParse(ctx, p.Dir, entry.Commit); err != nil {
 			rep.stage("fetching")
-			if _, err := git(ctx, gitCall{dir: p.Dir, network: true, out: rep.output()}, "fetch", "--progress", "--tags", "origin"); err != nil {
+			// A commit is all restore needs: no tags, so a moved one cannot
+			// make a restore fail.
+			if _, err := git(ctx, gitCall{dir: p.Dir, network: true, out: rep.output()}, "fetch", "--progress", "origin"); err != nil {
 				return res, err
 			}
 		}
@@ -289,7 +291,7 @@ func (e *Engine) update(ctx context.Context, p *amber.Plugin, rep reporter) erro
 	dir := p.Dir
 	if p.Version != "" {
 		rep.stage("fetching")
-		if _, err := git(ctx, gitCall{dir: dir, network: true, out: rep.output()}, "fetch", "--progress", "--tags", "origin"); err != nil {
+		if _, err := git(ctx, gitCall{dir: dir, network: true, out: rep.output()}, "fetch", "--progress", "--force", "--tags", "origin"); err != nil {
 			return err
 		}
 		ref, err := resolveVersion(ctx, dir, p.Version)

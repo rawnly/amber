@@ -33,8 +33,9 @@ func (e *Engine) check(ctx context.Context, p *amber.Plugin, emit Emit) (Check, 
 	rep.stage("fetching")
 	fetch := []string{"fetch", "--progress", "origin"}
 	if p.Version != "" {
-		// Version resolution reads local tags, so only versioned plugins need them.
-		fetch = []string{"fetch", "--progress", "--tags", "origin"}
+		// Version resolution reads local tags, so only versioned plugins need
+		// them. --force: a re-released tag is the version the plugin asks for.
+		fetch = []string{"fetch", "--progress", "--force", "--tags", "origin"}
 	}
 	if _, err := git(ctx, gitCall{dir: p.Dir, network: true, out: rep.output()}, fetch...); err != nil {
 		return c, err

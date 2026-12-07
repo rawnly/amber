@@ -642,3 +642,64 @@ func writeLockFile(t *testing.T, path string, entries map[string]lockEntry) {
 		t.Fatal(err)
 	}
 }
+
+// A maintainer who re-releases a tag (moves it to a new commit) must not make
+// the plugin permanently un-updatable: Git reports "would clobber existing tag"
+// for a non-forcing fetch of a moved tag.
+func TestUpdateFollowsAMovedTag(t *testing.T) {
+	f, o := newFixture(t), newOrigin(t, "a")
+	o.tag("v1.0.0")
+	p := f.plugin("alice/a", o, func(p *amber.Plugin) { p.Version = "v1.0.0" })
+	f.must(OpInstall, p)
+
+	next := o.commit("retagged release")
+	run(t, o.work, "tag", "-f", "v1.0.0")
+	run(t, o.work, "push", "-q", "-f", "origin", "v1.0.0")
+
+	res, err := f.do(OpUpdate, p)
+	if err != nil {
+		t.Fatalf("update after a moved tag: %v", err)
+	}
+	if res.To != next || f.head(p) != next {
+		t.Fatalf("head = %s, want %s", f.head(p), next)
+	}
+}
+
+// outdated fetches with --tags for every plugin, so a moved tag in one
+// repository breaks the update check for a plugin that declares no version.
+func TestCheckSurvivesAMovedTag(t *testing.T) {
+	f, o := newFixture(t), newOrigin(t, "b")
+	o.commit("tagged")
+	o.tag("v1.0.0")
+	p := f.plugin("alice/b", o)
+	f.must(OpInstall, p)
+
+	o.commit("retagged release")
+	run(t, o.work, "tag", "-f", "v1.0.0")
+	run(t, o.work, "push", "-q", "-f", "origin", "v1.0.0")
+
+	if _, err := f.engine.Check(context.Background(), p, nil); err != nil {
+		t.Fatalf("check after a moved tag: %v", err)
+	}
+}
+
+// A versioned check fetches tags, so a re-released tag must be followed rather
+// than rejected as "would clobber existing tag".
+func TestCheckFollowsAMovedTag(t *testing.T) {
+	f, o := newFixture(t), newOrigin(t, "d")
+	o.tag("v1.0.0")
+	p := f.plugin("alice/d", o, func(p *amber.Plugin) { p.Version = "v1.0.0" })
+	f.must(OpInstall, p)
+
+	next := o.commit("retagged release")
+	run(t, o.work, "tag", "-f", "v1.0.0")
+	run(t, o.work, "push", "-q", "-f", "origin", "v1.0.0")
+
+	c, err := f.engine.Check(context.Background(), p, nil)
+	if err != nil {
+		t.Fatalf("check after a moved tag: %v", err)
+	}
+	if c.Target != next || !c.Outdated {
+		t.Fatalf("check = %+v, want outdated with target %s", c, next)
+	}
+}
