@@ -76,18 +76,6 @@ local function resolve_version(plugin, dir, deadline)
   return version
 end
 
-local function checkout_version(plugin, dir, deadline)
-  local version, err = resolve_version(plugin, dir, deadline)
-  if not version then
-    return nil, err
-  end
-  return timed_run(
-    { "git", "checkout", "--detach", version, "--" },
-    { cwd = dir, timeout = 5 },
-    deadline
-  )
-end
-
 local function version_status(plugin, deadline)
   if not plugin.version then
     return nil, nil
