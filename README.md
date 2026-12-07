@@ -138,6 +138,7 @@ amber doctor                   # check that everything is wired up
 | `list`, `ls` | Lists plugins with load status, commit, and version. Reads local state only. |
 | `doctor` | Checks Git, the Rex connection, the library version, the lockfile, leftover directories, and every plugin. |
 | `clean` | Removes undeclared checkouts and leftovers after asking. `--dry-run`, `--yes`, and `--lock` (also drop their lock entries). |
+| `init <shell>` | Prints code that puts the shared plugin bin directory on `PATH`: `eval "$(amber init zsh)"` (also `bash`, `sh`) or `amber init fish \| source`. Uses the default plugin root; pass `--root` if `amber.setup` sets another. |
 | `self-update` | Updates the command and the library. See [Updating Amber](#-updating-amber). |
 
 ```
@@ -336,14 +337,14 @@ Some plugins need work after checkout, such as compiling a helper:
 - **When it runs**: `install`, `update`, and `restore` build when the locked commit differs from the `built` commit in the lockfile. `amber build` forces it.
 - **Held back**: until a build has run for the locked commit, Amber does not call the plugin's `setup` and reports `unbuilt`. Adding `build` to an existing plugin therefore needs one `amber build`.
 - **Keep output out of Git's way**: `restore` and `update` refuse checkouts with untracked or modified files. List generated files in the plugin's `.gitignore` or write them to `data_dir`.
-- **Binaries**: every build gets one shared install prefix, `<root>/.amber` (`$AMBER_PREFIX`), and its `bin/` directory (`$AMBER_BIN_DIR`, created before the build). Install a plugin's program there and add that directory to your `PATH` once, so Rex panes find it:
+- **Binaries**: every build gets one shared install prefix, `<root>/.amber` (`$AMBER_PREFIX`), and its `bin/` directory (`$AMBER_BIN_DIR`, created before the build). Install a plugin's program there and add that directory to your `PATH` once, in a file your login shell reads, since Rex starts programs with the login shell's environment:
 
   ```lua
   { "alice/rex-lens", build = 'cargo install --locked --path . --root "$AMBER_PREFIX"' },
   ```
 
   ```sh
-  export PATH="$HOME/.local/share/rex/plugins/.amber/bin:$PATH"   # default root
+  eval "$(amber init zsh)"   # in ~/.zprofile (bash: ~/.bash_profile); fish: amber init fish | source in config.fish
   ```
 
   Plugins share the directory, so a program installed under the same name by two plugins overwrites the other. Amber does not remove binaries when a plugin is removed, and `amber clean` leaves the directory alone.
