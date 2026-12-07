@@ -11,3 +11,9 @@ commit-msg:
   jobs:
     - name: check commit message spelling
       run: git stripspace --strip-comments < {1} | mise exec -- typos --no-check-filenames -
+
+pre-push:
+  jobs:
+    - name: tag matches amber.lua version
+      use_stdin: true
+      run: sh scripts/check-tag-version.sh
