@@ -61,4 +61,9 @@ func TestDefaultRootFollowsXDG(t *testing.T) {
 	if root, _ := defaultRoot(); root != "/home/me/.local/share/rex/plugins" {
 		t.Fatalf("got %q", root)
 	}
+	// The XDG spec says to ignore a relative value, as amber.lua does.
+	t.Setenv("XDG_DATA_HOME", "data")
+	if root, _ := defaultRoot(); root != "/home/me/.local/share/rex/plugins" {
+		t.Fatalf("got %q", root)
+	}
 }

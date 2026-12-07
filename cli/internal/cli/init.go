@@ -48,11 +48,11 @@ func initCommand() *cobra.Command {
 
 // defaultRoot mirrors the plugin root amber.lua uses when setup sets none.
 func defaultRoot() (string, error) {
-	if data := os.Getenv("XDG_DATA_HOME"); data != "" {
+	if data := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(data) {
 		return filepath.Join(data, "rex", "plugins"), nil
 	}
 	home := os.Getenv("HOME")
-	if home == "" {
+	if !filepath.IsAbs(home) {
 		return "", errors.New("HOME is not set; pass --root")
 	}
 	return filepath.Join(home, ".local", "share", "rex", "plugins"), nil
