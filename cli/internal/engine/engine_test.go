@@ -361,9 +361,10 @@ func TestBuild(t *testing.T) {
 	p := f.plugin("alice/a", o, func(p *amber.Plugin) {
 		p.Build = []amber.BuildStep{
 			{Type: amber.BuildShell, Command: `test ! -e "` + fail + `" || { echo exploded >&2; exit 3; }`},
-			{Type: amber.BuildShell, Command: `echo "$AMBER_PLUGIN_NAME $(pwd)" > "` + marker + `"`},
+			{Type: amber.BuildShell, Command: `test -d "$AMBER_BIN_DIR" && test "$AMBER_BIN_DIR" = "$AMBER_PREFIX/bin" && echo "$AMBER_PLUGIN_NAME $(pwd)" > "` + marker + `"`},
 		}
 	})
+	f.engine.Info.Prefix = filepath.Join(f.engine.Info.Root, ".amber")
 
 	os.WriteFile(fail, nil, 0o644)
 	_, err := f.do(OpInstall, p)

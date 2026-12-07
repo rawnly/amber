@@ -336,6 +336,17 @@ Some plugins need work after checkout, such as compiling a helper:
 - **When it runs**: `install`, `update`, and `restore` build when the locked commit differs from the `built` commit in the lockfile. `amber build` forces it.
 - **Held back**: until a build has run for the locked commit, Amber does not call the plugin's `setup` and reports `unbuilt`. Adding `build` to an existing plugin therefore needs one `amber build`.
 - **Keep output out of Git's way**: `restore` and `update` refuse checkouts with untracked or modified files. List generated files in the plugin's `.gitignore` or write them to `data_dir`.
+- **Binaries**: every build gets one shared install prefix, `<root>/.amber` (`$AMBER_PREFIX`), and its `bin/` directory (`$AMBER_BIN_DIR`, created before the build). Install a plugin's program there and add that directory to your `PATH` once, so Rex panes find it:
+
+  ```lua
+  { "xuorig/orbital", build = 'cargo install --locked --path . --root "$AMBER_PREFIX"' },
+  ```
+
+  ```sh
+  export PATH="$HOME/.local/share/rex/plugins/.amber/bin:$PATH"   # default root
+  ```
+
+  Plugins share the directory, so a program installed under the same name by two plugins overwrites the other. Amber does not remove binaries when a plugin is removed, and `amber clean` leaves the directory alone.
 
 > [!WARNING]
 > Build commands are trusted code with the Rex server's privileges, like plugin Lua. Read them before installing.
@@ -343,8 +354,8 @@ Some plugins need work after checkout, such as compiling a helper:
 <details>
 <summary>Build step details</summary>
 
-- A string runs as `sh -c <string>` in the plugin directory (`module_dir` for `subdir` plugins). Its environment has `AMBER_PLUGIN_NAME`, `AMBER_PLUGIN_DIR` (the checkout), `AMBER_PLUGIN_MODULE_DIR`, and `AMBER_PLUGIN_DATA_DIR`. Its output shows in the plugin window.
-- A function receives `{ name, dir, module_dir, data_dir, commit, exec }`. `exec(argv, opts)` runs a command in `module_dir` within the remaining action time; `opts.env` adds to the variables above instead of replacing them. The step fails if the function raises an error, returns `false`, or returns `nil` and a message.
+- A string runs as `sh -c <string>` in the plugin directory (`module_dir` for `subdir` plugins). Its environment has `AMBER_PLUGIN_NAME`, `AMBER_PLUGIN_DIR` (the checkout), `AMBER_PLUGIN_MODULE_DIR`, `AMBER_PLUGIN_DATA_DIR`, `AMBER_PREFIX`, and `AMBER_BIN_DIR`. Its output shows in the plugin window.
+- A function receives `{ name, dir, module_dir, data_dir, prefix, bin_dir, commit, exec }`. `exec(argv, opts)` runs a command in `module_dir` within the remaining action time; `opts.env` adds to the variables above instead of replacing them. The step fails if the function raises an error, returns `false`, or returns `nil` and a message.
 - Functions can only run inside Rex, so a plugin with any function step builds entirely through the `amber` action's `build` operation, within its roughly 23-second budget. Shell-only builds run in the `amber` command with a 30-minute limit per step.
 - `build = false` disables the step. Local `path` plugins cannot have one: Amber never runs anything for them.
 - A build always targets the locked commit. If the checkout has moved away from it, the build is refused; run `amber restore` first. `amber build` needs a lock entry, so run `amber install` first if the lockfile was removed.

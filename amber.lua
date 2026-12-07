@@ -54,6 +54,10 @@ function M.setup(config)
   -- Per-plugin state directories are only named here; plugins create them.
   local state_home = os.getenv("XDG_STATE_HOME") or (home and home .. "/.local/state")
   local state_root = state_home and state_home .. "/rex/amber"
+  -- Install prefix shared by every plugin's build, so binaries land in one
+  -- bin directory the user puts on PATH once. Owner names cannot start with a
+  -- dot, so it never collides with a checkout.
+  local prefix = root .. "/.amber"
 
   -- Imports resolve like the lockfile: next to $REX_CONFIG, else the default config directory.
   local import_base = config_dir or (config_home and config_home .. "/rex")
@@ -102,6 +106,7 @@ function M.setup(config)
         by_dir[plugin.dir] = true
       end
       plugin.data_dir = state_root and state_root .. "/" .. plugin.slug or nil
+      plugin.prefix = prefix
       by_name[plugin.name] = plugin
       plugins[#plugins + 1] = plugin
     end
@@ -252,6 +257,7 @@ function M.setup(config)
       root = root,
       lockfile = lockfile,
       state_root = state_root,
+      prefix = prefix,
       plugins = {},
     }
     for _, plugin in ipairs(plugins) do
