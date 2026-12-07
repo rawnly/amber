@@ -425,7 +425,9 @@ Amber was previously called Rex Plugin Manager (RPM). This is a clean break with
 
 ## 🧩 Writing a plugin
 
-A plugin is a GitHub repository with a Lua module in `rex/lua/` (or `lua/` when `rex/lua/` does not exist) that returns a table with `setup(opts, ctx)`. `setup` runs on every config load, reload, and config check, so register actions and bindings there.
+A plugin is a GitHub repository with a Lua module in `rex/lua/` (or `lua/` when `rex/lua/` does not exist, or `rex/` when neither does) that returns a table with `setup(opts, ctx)`. `setup` runs on every config load, reload, and config check, so register actions and bindings there.
+
+A module that registers its actions when required and returns no `setup`, such as a single `rex/<main>.lua` file, loads too; it cannot take `opts`.
 
 `lua/example/init.lua`:
 

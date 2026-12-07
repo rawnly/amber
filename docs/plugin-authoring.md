@@ -15,7 +15,7 @@ example-rex/
 └── README.md
 ```
 
-- **Module tree.** Amber loads from `rex/lua/` if that directory exists, otherwise `lua/`. It never falls back to `lua/` when `rex/lua/` exists, so a repository that also ships code for another host (for example a Neovim plugin in `lua/`) puts its Rex code under `rex/lua/`.
+- **Module tree.** Amber loads from `rex/lua/` if that directory exists, otherwise `lua/`. It never falls back to `lua/` when `rex/lua/` exists, so a repository that also ships code for another host (for example a Neovim plugin in `lua/`) puts its Rex code under `rex/lua/`. When neither `rex/lua/` nor `lua/` exists, Amber loads from `rex/`, so a single `rex/<main>.lua` file works as a plugin.
 - **Entry point.** `main` names the module Amber requires. It defaults to the repository name with a trailing `.rex` removed. Dots map to directories, and Amber looks for `<main>.lua`, then `<main>/init.lua`. If your module name differs from the default, tell users to set `main`.
 - **Submodules.** Put them under the `main` namespace. Amber's searcher only resolves `main` and its dotted descendants (`example_rex.helper`) from your module tree; it does not add your directory to `package.path`, and other names are left to the regular Lua searchers.
 - **Unique names.** `package.loaded` and the module namespace are shared by every plugin and the user's config. Pick a distinctive `main`. Amber rejects two enabled plugins with the same `main`, and refuses to load a module that is already loaded from another source.
@@ -47,6 +47,7 @@ return M
 - `opts` is the spec's `opts` table, `{}` when the user sets none. Handle missing fields and document defaults.
 - `setup` runs on **every** config load, reload, and `rex config check`. Do not assume it runs once, and avoid side effects beyond registering configuration: no network, no installs, no writes the user did not ask for.
 - Register actions and bindings in `setup`. Work that needs a live session or client belongs in action callbacks.
+- `setup` is optional. A module that registers its actions at the top level and returns nothing (or a table without `setup`) is loaded by `require` alone, which also runs on every config load. Such a plugin cannot receive `opts` or `ctx`; Amber warns when a user sets `opts` for it.
 - Errors raised by `require` or `setup` are caught and logged. That plugin's status becomes `error`, and Amber moves on to the next plugin.
 - `setup` is skipped while a declared `build` has not succeeded for the locked commit (status `unbuilt`).
 
