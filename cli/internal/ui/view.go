@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/rawnly/amber/cli/internal/amber"
 	"github.com/rawnly/amber/cli/internal/engine"
 )
 
@@ -111,6 +112,8 @@ func (m *model) render() string {
 		body = m.renderLog(w)
 		m.scroll = clamp(m.scroll, 0, max(0, len(body)-bodyHeight))
 		body = body[m.scroll:]
+	case m.view == viewActions:
+		body, cursorLine = m.renderActions(w)
 	case m.view == viewClean:
 		body = m.renderClean(w)
 	default:
@@ -118,12 +121,14 @@ func (m *model) render() string {
 	}
 
 	if cursorLine >= 0 {
-		// Keep the cursor visible, with a little context below it.
-		if cursorLine < m.scroll {
-			m.scroll = cursorLine
-		}
-		if cursorLine >= m.scroll+bodyHeight-1 {
-			m.scroll = cursorLine - bodyHeight + 2
+		if m.followCursor {
+			// Keep the cursor visible, with a little context below it.
+			if cursorLine < m.scroll {
+				m.scroll = cursorLine
+			}
+			if cursorLine >= m.scroll+bodyHeight-1 {
+				m.scroll = cursorLine - bodyHeight + 2
+			}
 		}
 		m.scroll = clamp(m.scroll, 0, max(0, len(body)-bodyHeight))
 		body = body[m.scroll:]
@@ -131,6 +136,7 @@ func (m *model) render() string {
 	if len(body) > bodyHeight {
 		body = body[:bodyHeight]
 	}
+	m.bodyHeight = bodyHeight
 	for len(body) < bodyHeight {
 		body = append(body, "")
 	}
@@ -154,6 +160,7 @@ func (m *model) renderHeader(w int) string {
 		{"Check", "C", false},
 		{"Clean", "X", m.view == viewClean},
 		{"Log", "L", m.view == viewLog},
+		{"Actions", "A", m.view == viewActions},
 		{"Help", "?", m.view == viewHelp},
 	}
 	var parts []string
@@ -475,6 +482,121 @@ func (m *model) renderDetails(r *row, w int) []string {
 	return append(lines, "")
 }
 
+// actionGroup is the actions registered from one source: a plugin's setup, or
+// one action file. Groups follow the order the sources first appear in, which
+// is plugins first, then action files.
+type actionGroup struct {
+	kind   string
+	source string
+	rows   []amber.ActionInfo
+}
+
+// header names the source above its actions.
+func (g actionGroup) header(selected bool) string {
+	name, style := g.source, styleSection
+	if g.kind == amber.ActionFromFile {
+		name, style = "from "+g.source, styleRef
+	}
+	if selected {
+		style = styleCursor
+	}
+	return style.Render(name)
+}
+
+// actionPreview is how many of a source's actions show before it is expanded,
+// the way a plugin row shows its details only when expanded.
+const actionPreview = 5
+
+func (m *model) actionGroups() []actionGroup {
+	var groups []actionGroup
+	index := map[string]int{}
+	for _, a := range m.session.Info.Actions {
+		i, ok := index[a.Source]
+		if !ok {
+			i = len(groups)
+			index[a.Source] = i
+			groups = append(groups, actionGroup{kind: a.Kind, source: a.Source})
+		}
+		groups[i].rows = append(groups[i].rows, a)
+	}
+	return groups
+}
+
+// actionLine is one action: its title, the name a key binding uses, and its
+// argument signature.
+func actionLine(a amber.ActionInfo) string {
+	title := a.Title
+	if title == "" {
+		title = a.Name
+	}
+	line := styleName.Render(title)
+	if a.Title != "" {
+		line += styleDim.Render("  " + a.Name)
+	}
+	if a.Args != "" {
+		line += styleFaint.Render("  " + a.Args)
+	}
+	return line
+}
+
+func (m *model) renderActions(w int) ([]string, int) {
+	groups := m.actionGroups()
+	actions := m.session.Info.Actions
+	plugins, files := map[string]bool{}, map[string]bool{}
+	for _, a := range actions {
+		if a.Kind == amber.ActionFromFile {
+			files[a.Source] = true
+		} else {
+			plugins[a.Source] = true
+		}
+	}
+	count := func(label string, n int) string {
+		return styleCount.Render(label+": ") + styleName.Render(fmt.Sprint(n))
+	}
+	parts := []string{count("Actions", len(actions))}
+	if len(plugins) > 0 {
+		parts = append(parts, count("Plugins", len(plugins)))
+	}
+	if len(files) > 0 {
+		parts = append(parts, count("Files", len(files)))
+	}
+	lines := []string{"  " + strings.Join(parts, styleFaint.Render("  ·  "))}
+	if len(groups) == 0 {
+		return append(lines, "",
+			"  "+styleDim.Render("No plugin or action file registered an action."),
+			"  "+styleDim.Render("Plugins register them in setup with rex.action{ name = …, title = …, description = … }."),
+			"  "+styleDim.Render("Action files come from amber.setup{ actions = { { import = \"actions\" } } }."),
+		), -1
+	}
+	m.actionCursor = clamp(m.actionCursor, 0, len(groups)-1)
+	cursorLine := -1
+	for gi, g := range groups {
+		prefix := "  "
+		if gi == m.actionCursor {
+			prefix = " " + styleCursor.Render(iconCursor) + " "
+			cursorLine = len(lines) + 1 // the header, one past the blank line above it
+		}
+		lines = append(lines, "", truncate(prefix+g.header(gi == m.actionCursor)+styleCount.Render(fmt.Sprintf(" (%d)", len(g.rows))), w-1))
+		rows, hidden := g.rows, 0
+		if !m.expandedActions[g.source] && len(rows) > actionPreview {
+			hidden = len(rows) - actionPreview
+			rows = rows[:actionPreview]
+		}
+		for _, a := range rows {
+			lines = append(lines, truncate("    "+actionLine(a), w-1))
+			if a.Description != "" {
+				for _, l := range wrap(a.Description, w-10) {
+					lines = append(lines, "      "+styleDim.Render(l))
+				}
+			}
+		}
+		if hidden > 0 {
+			lines = append(lines, "      "+styleFaint.Render(fmt.Sprintf("… %d more · enter to expand", hidden)))
+		}
+	}
+	return lines, cursorLine
+}
+
 func (m *model) renderLog(w int) []string {
 	var lines []string
 	for _, d := range m.diags {
@@ -530,6 +652,8 @@ func (m *model) renderHelp() []string {
 		entry("j k ↓ ↑", "move"),
 		entry("g G", "first, last"),
 		entry("L", "log of Git, build, and Rex reload output"),
+		entry("A", "actions from plugins and action files; enter expands"),
+		entry("ctrl+d ctrl+u", "page down, page up"),
 		entry("esc", "back"),
 		entry("q", "quit (twice while plugins run, which cancels them)"),
 		"",

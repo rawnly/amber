@@ -71,6 +71,7 @@ const (
 	viewLog
 	viewHelp
 	viewClean
+	viewActions
 )
 
 type task struct {
@@ -142,21 +143,31 @@ type model struct {
 	connErr error
 	rows    []*row
 	byName  map[string]*row
+	// expandedActions holds the sources whose actions show in full in the
+	// actions view; any other source shows only its first few.
+	expandedActions map[string]bool
 
 	events  chan tea.Msg
 	queue   []job
 	running int
 	changed bool // a finished job changed a checkout since the last reload
 
-	view      view
-	cursor    int
-	scroll    int
-	width     int
-	height    int
-	spin      spinner.Model
-	status    string
-	statusErr bool
-	quitArmed bool
+	view   view
+	cursor int
+	scroll int
+	// actionCursor is the source under the cursor in the actions view, kept
+	// apart from the plugin cursor so switching views does not move either.
+	actionCursor int
+	// followCursor scrolls the body to keep the cursor visible. Page keys turn
+	// it off so a long expanded source can be read to the end.
+	followCursor bool
+	bodyHeight   int
+	width        int
+	height       int
+	spin         spinner.Model
+	status       string
+	statusErr    bool
+	quitArmed    bool
 
 	cleanItems   []engine.CleanItem
 	cleanErr     error
@@ -173,14 +184,16 @@ func newModel(opts Options) *model {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &model{
-		opts:   opts,
-		ctx:    ctx,
-		cancel: cancel,
-		byName: map[string]*row{},
-		events: make(chan tea.Msg, 1024),
-		spin:   spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(styleAccent)),
-		width:  80,
-		height: 24,
+		opts:            opts,
+		ctx:             ctx,
+		cancel:          cancel,
+		byName:          map[string]*row{},
+		expandedActions: map[string]bool{},
+		followCursor:    true,
+		events:          make(chan tea.Msg, 1024),
+		spin:            spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(styleAccent)),
+		width:           80,
+		height:          24,
 	}
 }
 
@@ -490,6 +503,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						r.p.LoadStatus, r.p.LoadError = p.LoadStatus, p.LoadError
 					}
 				}
+				m.session.Info.Actions = msg.info.Actions
 			}
 			text := "Reloaded Rex config"
 			if m.status != "" {
@@ -641,6 +655,9 @@ func (m *model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.scroll = 0
 	case "?":
 		m.view = toggle(m.view, viewHelp)
+	case "A":
+		m.view = toggle(m.view, viewActions)
+		m.scroll, m.actionCursor, m.followCursor = 0, 0, true
 	case "I":
 		return m.enqueue(OpInstall)
 	case "U":
@@ -661,10 +678,39 @@ func (m *model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.scroll++
 		case "k", "up":
 			m.scroll = max(0, m.scroll-1)
+		case "ctrl+d", "pgdown":
+			m.page(1)
+		case "ctrl+u", "pgup":
+			m.page(-1)
 		case "g", "home":
 			m.scroll = 0
 		case "G", "end":
 			m.scroll = 1 << 30
+		}
+		return nil
+	}
+	if m.view == viewActions {
+		groups := m.actionGroups()
+		m.actionCursor = clamp(m.actionCursor, 0, max(0, len(groups)-1))
+		switch key {
+		case "j", "down":
+			m.actionCursor, m.followCursor = min(m.actionCursor+1, max(0, len(groups)-1)), true
+		case "k", "up":
+			m.actionCursor, m.followCursor = max(0, m.actionCursor-1), true
+		case "ctrl+d", "pgdown":
+			m.page(1)
+		case "ctrl+u", "pgup":
+			m.page(-1)
+		case "g", "home":
+			m.actionCursor, m.followCursor = 0, true
+		case "G", "end":
+			m.actionCursor, m.followCursor = max(0, len(groups)-1), true
+		case "enter", "space", "tab":
+			if len(groups) > 0 {
+				source := groups[m.actionCursor].source
+				m.expandedActions[source] = !m.expandedActions[source]
+				m.followCursor = true
+			}
 		}
 		return nil
 	}
@@ -675,16 +721,21 @@ func (m *model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	order := m.order()
 	switch key {
 	case "j", "down":
-		m.cursor = min(m.cursor+1, max(0, len(order)-1))
+		m.cursor, m.followCursor = min(m.cursor+1, max(0, len(order)-1)), true
 	case "k", "up":
-		m.cursor = max(0, m.cursor-1)
+		m.cursor, m.followCursor = max(0, m.cursor-1), true
+	case "ctrl+d", "pgdown":
+		m.page(1)
+	case "ctrl+u", "pgup":
+		m.page(-1)
 	case "g", "home":
-		m.cursor = 0
+		m.cursor, m.followCursor = 0, true
 	case "G", "end":
-		m.cursor = max(0, len(order)-1)
+		m.cursor, m.followCursor = max(0, len(order)-1), true
 	case "enter", "space", "tab":
 		if r := m.current(); r != nil {
 			r.expanded = !r.expanded
+			m.followCursor = true
 		}
 	case "i", "u", "r", "b", "c":
 		if r := m.current(); r != nil {
@@ -693,6 +744,14 @@ func (m *model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// page scrolls half a screen and stops following the cursor, so a long
+// expanded plugin or source can be read past the end of the cursor line.
+func (m *model) page(direction int) {
+	step := max(1, m.bodyHeight/2)
+	m.scroll = max(0, m.scroll+direction*step)
+	m.followCursor = false
 }
 
 func toggle(current, target view) view {

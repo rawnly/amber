@@ -47,7 +47,9 @@ return M
 - `opts` is the spec's `opts` table, `{}` when the user sets none. Handle missing fields and document defaults.
 - `setup` runs on **every** config load, reload, and `rex config check`. Do not assume it runs once, and avoid side effects beyond registering configuration: no network, no installs, no writes the user did not ask for.
 - Register actions and bindings in `setup`. Work that needs a live session or client belongs in action callbacks.
-- `setup` is optional. A module that registers its actions at the top level and returns nothing (or a table without `setup`) is loaded by `require` alone, which also runs on every config load. Such a plugin cannot receive `opts` or `ctx`; Amber warns when a user sets `opts` for it.
+- Give every action a `title` and, when it does more than the title says, a `description`: `amber`'s actions view (`A` in the plugin window) lists what your plugin registered, with the description under the name. Give arguments types (`args = { plugin = "string?" }`) so the window can show their signature.
+- `setup` is optional. A module that registers its actions at the top level and returns nothing (or a table without `setup`) is loaded by `require` alone, which also runs on every config load. Such a plugin cannot receive `opts` or `ctx`; Amber warns when a user sets `opts` for it. Actions it registers at the top level are not listed in the window's actions view, which records what `setup` registers.
+
 - Errors raised by `require` or `setup` are caught and logged. That plugin's status becomes `error`, and Amber moves on to the next plugin.
 - `setup` is skipped while a declared `build` has not succeeded for the locked commit (status `unbuilt`).
 

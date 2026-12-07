@@ -164,9 +164,13 @@ Plugins are grouped like in lazy.nvim: Working, Failed, Updated, Updates availab
 | `X` | Clean, after showing what would be removed |
 | `enter` | Details: paths, commits, new commits, recent output |
 | `j` `k`, `g` `G` | Move; first and last |
+| `ctrl+d` `ctrl+u` | Page down, page up |
 | `L` | Git, build, and Rex reload output |
+| `A` | Actions your plugins and action files registered |
 | `?` | Help |
 | `q` | Quit. While plugins run, press it twice; that cancels them |
+
+The actions view shows what Rex gained from your config: the actions each plugin registered in `setup`, then the actions from the files under `actions = { { import = "actions" } }`, grouped by source. Each row shows the palette title, the name a key binding uses, the argument signature, and the action's `description` when it has one. A source shows its first five actions; `enter` on its heading shows the rest, like a plugin row. The list reflects the last config load, so reload after adding a plugin or an action file. Amber's own actions are not listed.
 
 ### Rex actions
 

@@ -23,15 +23,35 @@ func BuildArgs(plugin string) map[string]any {
 
 // Info is the result of the info operation.
 type Info struct {
-	Version   string   `json:"version"`    // Lua library version
-	Dir       string   `json:"dir"`        // Lua library directory (where amber.lua lives)
-	Root      string   `json:"root"`       // managed plugin root
-	Lockfile  string   `json:"lockfile"`   // absolute lockfile path
-	StateRoot string   `json:"state_root"` // parent of per-plugin data dirs; may be empty
-	Prefix    string   `json:"prefix"`     // install prefix shared by builds; binaries go in <prefix>/bin
-	Plugins   []Plugin `json:"plugins"`    // declaration order
+	Version   string       `json:"version"`    // Lua library version
+	Dir       string       `json:"dir"`        // Lua library directory (where amber.lua lives)
+	Root      string       `json:"root"`       // managed plugin root
+	Lockfile  string       `json:"lockfile"`   // absolute lockfile path
+	StateRoot string       `json:"state_root"` // parent of per-plugin data dirs; may be empty
+	Prefix    string       `json:"prefix"`     // install prefix shared by builds; binaries go in <prefix>/bin
+	Plugins   []Plugin     `json:"plugins"`    // declaration order
+	Actions   []ActionInfo `json:"actions"`    // plugins first, then action files
 	// LockError is set when the Lua side could not read the lockfile.
 	LockError string `json:"lock_error,omitempty"`
+}
+
+// Where an action came from.
+const (
+	ActionFromFile   = "file"   // a file under the configured action imports
+	ActionFromPlugin = "plugin" // a plugin's setup function
+)
+
+// ActionInfo is one Rex action Amber saw registered, with what Rex shows in
+// its command palette.
+type ActionInfo struct {
+	Name        string `json:"name"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	Category    string `json:"category,omitempty"`
+	Keywords    string `json:"keywords,omitempty"`
+	Args        string `json:"args,omitempty"` // signature, such as "plugin?"
+	Kind        string `json:"kind"`           // ActionFromFile or ActionFromPlugin
+	Source      string `json:"source"`         // action file path, or plugin name
 }
 
 // Plugin is one normalized plugin spec, as amber/spec.lua produces it.
@@ -86,16 +106,33 @@ func (i *Info) UnmarshalJSON(data []byte) error {
 	var aux struct {
 		raw
 		Plugins json.RawMessage `json:"plugins"`
+		Actions json.RawMessage `json:"actions"`
 	}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	*i = Info(aux.raw)
-	i.Plugins = nil
-	if len(aux.Plugins) == 0 || string(aux.Plugins) == "{}" || string(aux.Plugins) == "null" {
-		return nil
+	i.Plugins, i.Actions = nil, nil
+	if !emptyJSON(aux.Plugins) {
+		if err := json.Unmarshal(aux.Plugins, &i.Plugins); err != nil {
+			return err
+		}
 	}
-	return json.Unmarshal(aux.Plugins, &i.Plugins)
+	if !emptyJSON(aux.Actions) {
+		if err := json.Unmarshal(aux.Actions, &i.Actions); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// emptyJSON reports a missing, null, or `{}` value.
+func emptyJSON(data json.RawMessage) bool {
+	switch string(data) {
+	case "", "{}", "null":
+		return true
+	}
+	return false
 }
 
 // UnmarshalJSON accepts `{}` for an empty build list.

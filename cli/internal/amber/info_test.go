@@ -12,6 +12,11 @@ func TestDecodeInfo(t *testing.T) {
 			{"name": "a/b", "slug": "a/b", "dir": "/r/a/b", "main": "b", "enabled": true, "local_path": false,
 			 "build": [{"type": "shell", "command": "make"}, {"type": "lua"}], "load_status": "loaded"},
 			{"name": "a/c", "dir": "/c", "main": "c", "enabled": false, "local_path": true, "build": {}}
+		],
+		"actions": [
+			{"name": "focus", "title": "Focus Pane", "description": "Focus a pane.", "category": "Splits",
+			 "keywords": "pane", "args": "direction, key?", "kind": "plugin", "source": "a/b"},
+			{"name": "pick", "kind": "file", "source": "/cfg/actions/pick.lua"}
 		]
 	}`
 	var info Info
@@ -30,8 +35,19 @@ func TestDecodeInfo(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 
+	if len(info.Actions) != 2 {
+		t.Fatalf("actions = %+v", info.Actions)
+	}
+	focus := info.Actions[0]
+	if focus.Kind != ActionFromPlugin || focus.Source != "a/b" || focus.Args != "direction, key?" || focus.Description != "Focus a pane." {
+		t.Fatalf("plugin action = %+v", focus)
+	}
+	if pick := info.Actions[1]; pick.Kind != ActionFromFile || pick.Title != "" || pick.Description != "" {
+		t.Fatalf("file action = %+v", pick)
+	}
+
 	var empty Info
-	if err := json.Unmarshal([]byte(`{"root": "/r", "plugins": {}}`), &empty); err != nil || len(empty.Plugins) != 0 {
-		t.Fatalf("empty plugin table: %+v %v", empty, err)
+	if err := json.Unmarshal([]byte(`{"root": "/r", "plugins": {}, "actions": {}}`), &empty); err != nil || len(empty.Plugins) != 0 || len(empty.Actions) != 0 {
+		t.Fatalf("empty tables: %+v %v", empty, err)
 	}
 }

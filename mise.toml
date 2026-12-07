@@ -7,6 +7,7 @@ shfmt = "latest"
 lefthook = "latest"
 typos = "latest"
 go = "1.27.3"
+air = "latest"
 
 [tasks.test]
 description = "Run Lua 5.1 tests"

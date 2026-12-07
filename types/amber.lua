@@ -56,6 +56,7 @@
 ---@field prefix? string Shared install prefix for builds, set by setup.
 ---@field load_status? string
 ---@field load_error? string
+---@field actions? AmberActionRow[] Actions this plugin registered in setup.
 
 ---@class AmberModule
 ---@field version string

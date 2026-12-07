@@ -8,6 +8,7 @@ Amber is a Lua 5.1 plugin manager loaded by the Rex server's configuration, plus
 - `amber/spec.lua`: plugin spec validation and normalization.
 - `amber/loader.lua`: Lua module loading.
 - `amber/import.lua`: `{ import = … }` plugin spec and action files.
+- `amber/actions.lua`: records the actions plugins and action files register, for the window's actions view.
 - `amber/git.lua`: commit and version checks for load-time warnings.
 - `amber/lock.lua`: validated lockfile reads and serialized atomic writes (used by the `amber` action's `build` operation).
 - `amber/build.lua`: build steps run inside Rex, for builds with Lua functions.

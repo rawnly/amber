@@ -33,7 +33,8 @@ table.insert(package.loaders, 2, plugin_searcher)
 
 ---@param plugin AmberPlugin
 ---@param context? AmberPluginContext
-local function load_plugin(plugin, context)
+---@param capture? fun(fn: fun()): AmberActionRow[] Records the actions setup registers
+local function load_plugin(plugin, context, capture)
   if not plugin.enabled then
     plugin.load_status = "disabled"
     return
@@ -81,9 +82,22 @@ local function load_plugin(plugin, context)
     module_roots[plugin.main] = lua_dir
     local module = require(plugin.main)
     -- A module without setup did its work when required, such as registering
-    -- actions; it cannot receive opts.
+    -- actions; it cannot receive opts. Actions it registered at require time
+    -- are not recorded, because that already happened before capture.
     if type(module) == "table" and type(module.setup) == "function" then
-      module.setup(plugin.opts, context)
+      local setup = function()
+        module.setup(plugin.opts, context)
+      end
+      if capture then
+        -- A failed setup records nothing: the plugin shows the error instead.
+        local rows, err = capture(setup)
+        if err then
+          error(err, 0)
+        end
+        plugin.actions = rows
+      else
+        setup()
+      end
     elseif next(plugin.opts) ~= nil then
       rex.log(
         "warn",
