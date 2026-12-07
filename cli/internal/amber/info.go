@@ -28,6 +28,7 @@ type Info struct {
 	Root      string       `json:"root"`       // managed plugin root
 	Lockfile  string       `json:"lockfile"`   // absolute lockfile path
 	StateRoot string       `json:"state_root"` // parent of per-plugin data dirs; may be empty
+	Prefix    string       `json:"prefix"`     // install prefix shared by builds; binaries go in <prefix>/bin
 	Plugins   []Plugin     `json:"plugins"`    // declaration order
 	Actions   []ActionInfo `json:"actions"`    // plugins first, then action files
 	// LockError is set when the Lua side could not read the lockfile.

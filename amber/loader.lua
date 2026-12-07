@@ -56,8 +56,15 @@ local function load_plugin(plugin, context, capture)
     rex.log("error", "amber: " .. plugin.name .. ": " .. plugin.load_error)
     return
   end
-  local rex_dir = source_dir .. "/rex/lua"
-  local lua_dir = exists(rex_dir) and rex_dir or (source_dir .. "/lua")
+  -- Prefer rex/lua, then lua. Only when neither exists, a module placed
+  -- directly in rex/ (a single-file Rex integration) is used.
+  local lua_dir = source_dir .. "/rex/lua"
+  if not exists(lua_dir) then
+    lua_dir = source_dir .. "/lua"
+    if not exists(lua_dir) and exists(source_dir .. "/rex") then
+      lua_dir = source_dir .. "/rex"
+    end
+  end
   if
     not exists(lua_dir .. "/" .. relative .. ".lua")
     and not exists(lua_dir .. "/" .. relative .. "/init.lua")
@@ -74,22 +81,28 @@ local function load_plugin(plugin, context, capture)
     end
     module_roots[plugin.main] = lua_dir
     local module = require(plugin.main)
-    assert(
-      type(module) == "table" and type(module.setup) == "function",
-      plugin.main .. " must return a table with setup(opts, ctx)"
-    )
-    local setup = function()
-      module.setup(plugin.opts, context)
-    end
-    if capture then
-      -- A failed setup records nothing: the plugin shows the error instead.
-      local rows, err = capture(setup)
-      if err then
-        error(err, 0)
+    -- A module without setup did its work when required, such as registering
+    -- actions; it cannot receive opts. Actions it registered at require time
+    -- are not recorded, because that already happened before capture.
+    if type(module) == "table" and type(module.setup) == "function" then
+      local setup = function()
+        module.setup(plugin.opts, context)
       end
-      plugin.actions = rows
-    else
-      setup()
+      if capture then
+        -- A failed setup records nothing: the plugin shows the error instead.
+        local rows, err = capture(setup)
+        if err then
+          error(err, 0)
+        end
+        plugin.actions = rows
+      else
+        setup()
+      end
+    elseif next(plugin.opts) ~= nil then
+      rex.log(
+        "warn",
+        "amber: " .. plugin.name .. ": " .. plugin.main .. " has no setup; opts ignored"
+      )
     end
   end)
   if not ok then

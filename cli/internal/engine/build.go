@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"time"
 
 	"github.com/rawnly/amber/cli/internal/amber"
@@ -44,6 +45,15 @@ func (e *Engine) build(ctx context.Context, p *amber.Plugin, commit string, rep 
 	)
 	if p.DataDir != "" {
 		env = append(env, "AMBER_PLUGIN_DATA_DIR="+p.DataDir)
+	}
+	if e.Info.Prefix != "" {
+		// Shared install prefix: binaries go in its bin directory, which the
+		// user puts on PATH once. Created up front for tools that need it.
+		binDir := filepath.Join(e.Info.Prefix, "bin")
+		if err := os.MkdirAll(binDir, 0o755); err != nil {
+			return fmt.Errorf("cannot create %s: %w", binDir, err)
+		}
+		env = append(env, "AMBER_PREFIX="+e.Info.Prefix, "AMBER_BIN_DIR="+binDir)
 	}
 	for i, step := range p.Build {
 		rep.stage(fmt.Sprintf("building %d/%d", i+1, len(p.Build)))

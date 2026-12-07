@@ -49,6 +49,9 @@ printf '%s\n' 'return { setup = function()
   rex.action({ name = "timid_one", title = "Timid: One" })
   error("setup exploded")
 end }' >"$fixture/gina/timid/lua/timid/init.lua"
+mkdir -p "$fixture/fran/scripted/.git" "$fixture/fran/scripted/rex"
+printf 'ref: refs/heads/main\n' >"$fixture/fran/scripted/.git/HEAD"
+printf '%s\n' 'rex.action({ name = "scripted" })' >"$fixture/fran/scripted/rex/scripted.lua"
 mkdir -p "$fixture/imports/specs" "$fixture/imports/actions"
 printf '%s\n' 'return { "alice/example", opts = { message = "imported" } }' >"$fixture/imports/specs/a.lua"
 printf '%s\n' 'return { { "carol/shared" }, "bob/missing" }' >"$fixture/imports/specs/b.lua"

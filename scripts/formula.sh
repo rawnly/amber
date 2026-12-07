@@ -72,6 +72,12 @@ class AmberRex < Formula
         local amber = dofile("#{opt_libexec}/amber.lua")
 
       The path stays the same when you upgrade. Reload Rex afterwards, then run `amber`.
+
+      Plugins that ship a program install it into a shared directory. Put it
+      on your PATH from a file your login shell reads:
+
+        eval "$(amber init zsh)"      # ~/.zprofile (bash: ~/.bash_profile)
+        amber init fish | source      # ~/.config/fish/config.fish
     EOS
   end
 

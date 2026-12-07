@@ -29,7 +29,7 @@ local function test(name, fn)
   end
   package.loaded.example, package.loaded.shared, package.loaded.keys, package.loaded.tools =
     nil, nil, nil, nil
-  package.loaded.built, package.loaded.plain = nil, nil
+  package.loaded.built, package.loaded.plain, package.loaded.scripted = nil, nil, nil
   _G.built_ctx, _G.plain_ctx = nil, nil
   _G.plugin_message = nil
   _G.subdir_message = nil
@@ -256,6 +256,18 @@ test("prefers Rex modules without falling back for submodules", function(amber)
   ---@diagnostic disable-next-line: undefined-field
   assert(_G.shared_source == "rex")
   assert(not pcall(require, "shared.missing"))
+end)
+
+test("loads a module from rex/ that has no setup", function(amber, actions, logs)
+  amber.setup({ root = root, plugins = { "fran/scripted" } })
+  assert(actions.scripted, "requiring the module must register its action")
+  assert(actions.amber.run({}, { op = "info" }).plugins[1].load_status == "loaded")
+  for _, entry in ipairs(logs) do
+    assert(not entry[2]:match("scripted"), entry[2])
+  end
+  package.loaded.scripted = nil
+  amber.setup({ root = root, plugins = { { "fran/scripted", opts = { a = 1 } } } })
+  assert(logs[#logs][1] == "warn" and logs[#logs][2]:match("has no setup; opts ignored"))
 end)
 
 test("warns when a checkout does not match its version", function(amber, _, logs, _, behavior)
@@ -502,7 +514,7 @@ test("amber_lua_build skips plugins without a build and needs a checkout", funct
   assert(not ok and tostring(err):match("unknown plugin"))
 end)
 
-test("runs function build steps and reports failures", function(amber, actions, _, _, behavior)
+test("runs function build steps and reports failures", function(amber, actions, _, calls, behavior)
   local seen
   local mode = "ok"
   behavior.seed({ ["dave/built"] = { commit = A } })
@@ -528,6 +540,17 @@ test("runs function build steps and reports failures", function(amber, actions, 
   assert(actions.amber.run({}, { op = "build", plugin = "dave/built" }).status == "built")
   assert(seen.name == "dave/built" and seen.commit == A)
   assert(seen.dir == root .. "/dave/built" and seen.module_dir == seen.dir)
+  assert(seen.prefix == root .. "/.amber" and seen.bin_dir == root .. "/.amber/bin")
+  local made, step
+  for _, call in ipairs(calls) do
+    made = made or (call.argv[1] == "mkdir" and call.argv[3] == seen.bin_dir)
+    if call.argv[1] == "sh" and call.argv[3] == "true" then
+      step = call
+    end
+  end
+  assert(made, "the build must create the shared bin directory")
+  assert(step.opts.env.AMBER_PREFIX == seen.prefix and step.opts.env.AMBER_BIN_DIR == seen.bin_dir)
+  assert(actions.amber.run({}, { op = "info" }).prefix == seen.prefix)
   assert(behavior.lock_data.plugins["dave/built"].built == A)
   for failure, expected in pairs({
     ["false"] = "returned false",

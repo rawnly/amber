@@ -17,7 +17,7 @@ Rex config load / check / reload
        ├─ register actions: amber, amber_install, amber_update, amber_restore, amber_build,
        │   amber_outdated, amber_clean (open the command; `amber` also takes `op=info|build|status`)
        ├─ load enabled entry points, in declaration order    amber/loader.lua
-       │    └─ require(main).setup(opts, ctx)
+       │    └─ require(main).setup(opts, ctx), if setup exists
        └─ load action files from config.actions imports      amber/import.lua
 
 Rex action, e.g. amber_update [plugin=owner/repo]
@@ -50,7 +50,7 @@ Configuration loading never installs or updates. Rex also executes the configura
 
 Every plugin has a unique identity: `owner/repo`, or `owner/repo@subdir` for subdir specs, which keys the lockfile, status, and per-plugin targets. Amber validates names, module names, and subdir paths, logs and skips invalid specs, duplicate identities, enabled duplicate main modules, and duplicate install locations across all non-local specs (enabled or disabled), and derives a GitHub HTTPS URL. Managed checkouts live at `<root>/<owner>/<repo>`, or `<root>/<owner>/<repo>--<subdir with / and symbols mapped to ->` for subdir specs; the default root is `$XDG_DATA_HOME/rex/plugins` or `~/.local/share/rex/plugins`.
 
-For every enabled plugin, Amber chooses the module tree inside the checkout (inside `<dir>/<subdir>` for subdir plugins), preferring `rex/lua` when present, otherwise `lua`, never falling back to the checkout root. It registers a searcher scoped to the main module namespace and calls `require(main).setup(opts, ctx)` inside `pcall`; `ctx` carries `name`, `dir`, `module_dir`, the locked `commit`, and a `data_dir` that Amber names but does not create. A missing module is a warning; a load or setup failure is logged as an error and Amber continues. Lua's module cache is shared, so unrelated module-name collisions remain possible.
+For every enabled plugin, Amber chooses the module tree inside the checkout (inside `<dir>/<subdir>` for subdir plugins), preferring `rex/lua` when present, otherwise `lua`, and only when neither exists `rex` (for a single-file integration such as `rex/<main>.lua`), never falling back to the checkout root. It registers a searcher scoped to the main module namespace and, inside `pcall`, requires `main` and calls `setup(opts, ctx)` when the module returns a table with a `setup` function. A module without `setup` is loaded for the side effects of `require` (registering actions, for example); non-empty `opts` for it are ignored with a warning, since nothing can receive them; `ctx` carries `name`, `dir`, `module_dir`, the locked `commit`, and a `data_dir` that Amber names but does not create. A missing module is a warning; a load or setup failure is logged as an error and Amber continues. Lua's module cache is shared, so unrelated module-name collisions remain possible.
 
 At load, Amber reads the lockfile and warns when a versioned checkout differs from its locally resolved version, when the checkout differs from its lock entry, or when the declared version changed since it was locked. A plugin with a build step whose lock entry lacks `built == commit` is not set up (`unbuilt`). Config load never writes the lockfile and never fetches.
 
@@ -96,7 +96,7 @@ Install records an entry only when none exists. Update replaces the entry and ke
 
 ### Build steps
 
-After install, update, or restore, Amber builds when the plugin has steps and the lock entry's `built` differs from its `commit`; `amber build` always builds. A build first checks that `HEAD` equals the locked commit and refuses a drifted checkout. Shell-only builds run each step as `sh -c` in `module_dir` with `AMBER_PLUGIN_NAME`, `AMBER_PLUGIN_DIR`, `AMBER_PLUGIN_MODULE_DIR`, and `AMBER_PLUGIN_DATA_DIR`, up to 30 minutes per step, streaming output; the first failure stops the build. A second transaction records `built` only if the entry still locks the built commit.
+After install, update, or restore, Amber builds when the plugin has steps and the lock entry's `built` differs from its `commit`; `amber build` always builds. A build first checks that `HEAD` equals the locked commit and refuses a drifted checkout. Shell-only builds run each step as `sh -c` in `module_dir` with `AMBER_PLUGIN_NAME`, `AMBER_PLUGIN_DIR`, `AMBER_PLUGIN_MODULE_DIR`, `AMBER_PLUGIN_DATA_DIR`, and the shared `AMBER_PREFIX` (`<root>/.amber`) and `AMBER_BIN_DIR` (`<prefix>/bin`, created first), up to 30 minutes per step, streaming output; the first failure stops the build. A second transaction records `built` only if the entry still locks the built commit.
 
 Lua functions can only run inside Rex, so a declaration with any function step is built entirely by the `amber` action's `build` operation: it checks the entry and `HEAD`, runs every step through `amber/build.lua` within a roughly 23-second action budget, and records `built` the same way. A failed build leaves the checkout and lock entry recorded and the plugin unbuilt, so the build can be retried.
 

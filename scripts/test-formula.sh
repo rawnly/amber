@@ -11,6 +11,7 @@ grep -q '^class AmberRex < Formula$' "$fixture/amber-rex.rb"
 grep -q 'releases/download/v1.2.3/amber-1.2.3.tar.gz' "$fixture/amber-rex.rb"
 grep -q "sha256 \"$sha\"" "$fixture/amber-rex.rb"
 grep -q 'conflicts_with "amber"' "$fixture/amber-rex.rb"
+grep -q 'amber init zsh' "$fixture/amber-rex.rb"
 if grep -q '@VERSION@\|@SHA256@' "$fixture/amber-rex.rb"; then
   echo 'formula still has placeholders' >&2
   exit 1

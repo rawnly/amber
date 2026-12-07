@@ -22,8 +22,10 @@
 ---@field dir string
 ---@field module_dir string
 ---@field data_dir? string Per-plugin state directory; Amber does not create it.
+---@field prefix? string Install prefix shared by all plugins, `<root>/.amber`.
+---@field bin_dir? string `<prefix>/bin`, created before the build; put it on PATH to run installed binaries.
 ---@field commit string Locked commit being built; the checkout is verified to match it.
----@field exec fun(argv: string[], opts?: RexExecOptions): RexExecResult?, string? Runs a command in module_dir within the remaining action budget; opts.env extends the AMBER_PLUGIN_* variables.
+---@field exec fun(argv: string[], opts?: RexExecOptions): RexExecResult?, string? Runs a command in module_dir within the remaining action budget; opts.env extends the AMBER_* build variables.
 
 ---@class AmberConfig
 ---@field root? string Absolute directory for managed checkouts.
@@ -51,6 +53,7 @@
 ---@field version? string
 ---@field build? (string|fun(ctx: AmberBuildContext): any)[]
 ---@field data_dir? string Per-plugin state directory, set by setup.
+---@field prefix? string Shared install prefix for builds, set by setup.
 ---@field load_status? string
 ---@field load_error? string
 ---@field actions? AmberActionRow[] Actions this plugin registered in setup.
