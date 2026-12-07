@@ -39,11 +39,7 @@ func runList(ctx context.Context, g *globals, asJSON bool) error {
 		return err
 	}
 	defer c.Close()
-	states := map[string]engine.State{}
-	for i := range c.info.Plugins {
-		p := &c.info.Plugins[i]
-		states[p.Name] = c.session.Backend.State(ctx, p)
-	}
+	states := ui.States(ctx, c.session, c.info.Plugins, g.parallel)
 	if !asJSON {
 		ui.PrintList(os.Stdout, c.info, states)
 		return nil
@@ -224,11 +220,7 @@ func runDoctor(ctx context.Context, g *globals) error {
 	}
 	ui.PrintChecks(out, "Files", files)
 
-	states := map[string]engine.State{}
-	for i := range info.Plugins {
-		p := &info.Plugins[i]
-		states[p.Name] = c.session.Backend.State(ctx, p)
-	}
+	states := ui.States(ctx, c.session, info.Plugins, g.parallel)
 	if checks := ui.PluginChecks(info, states); len(checks) > 0 {
 		ui.PrintChecks(out, "Plugins", checks)
 	}

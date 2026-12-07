@@ -218,6 +218,32 @@ func isDirty(ctx context.Context, dir string) (bool, error) {
 	return out != "", err
 }
 
+// checkoutState reads the checked-out commit, the branch (empty when
+// detached), and whether the working tree is dirty in one Git call instead of
+// three. It uses the porcelain v2 branch headers, which Git has emitted since
+// 2.11.
+func checkoutState(ctx context.Context, dir string) (head, branch string, dirty bool, err error) {
+	out, err := git(ctx, gitCall{dir: dir}, "status", "--porcelain=v2", "--branch", "--untracked-files=normal")
+	if err != nil {
+		return "", "", false, err
+	}
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(line, "# branch.oid "):
+			if oid := strings.TrimPrefix(line, "# branch.oid "); oid != "(initial)" {
+				head = oid
+			}
+		case strings.HasPrefix(line, "# branch.head "):
+			if name := strings.TrimPrefix(line, "# branch.head "); name != "(detached)" {
+				branch = name
+			}
+		case line != "" && !strings.HasPrefix(line, "#"):
+			dirty = true
+		}
+	}
+	return head, branch, dirty, nil
+}
+
 // currentBranch is the checked-out branch, or "" when HEAD is detached.
 func currentBranch(ctx context.Context, dir string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, localTimeout)

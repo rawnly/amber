@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 
 	"charm.land/lipgloss/v2"
@@ -54,7 +55,7 @@ func Execute() int {
 	pf.StringVar(&g.server, "server", "", "Rex server address: socket path, unix:// URL, or host:port (default $REX_SERVER or the local socket)")
 	pf.BoolVar(&g.noReload, "no-reload", false, "don't reload the Rex config after plugins change")
 	pf.BoolVar(&g.plain, "plain", false, "print plain lines instead of opening the plugin window")
-	pf.IntVarP(&g.parallel, "jobs", "j", 4, "how many plugins to work on at once")
+	pf.IntVarP(&g.parallel, "jobs", "j", runtime.NumCPU(), "how many plugins to work on at once")
 
 	root.AddCommand(
 		opCommand(g, ui.OpInstall, []string{"i"}, "Install missing plugins",

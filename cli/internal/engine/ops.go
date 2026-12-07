@@ -203,6 +203,21 @@ func (e *Engine) run(ctx context.Context, op Op, p *amber.Plugin, emit Emit) (Re
 	return res, nil
 }
 
+// cloneCommit fills an empty directory with one commit, fetching only that
+// commit's history. Servers may refuse to serve an arbitrary commit, so the
+// caller falls back to a full clone.
+func cloneCommit(ctx context.Context, p *amber.Plugin, dir, commit string, rep reporter) error {
+	if _, err := git(ctx, gitCall{dir: dir}, "init", "--quiet"); err != nil {
+		return err
+	}
+	if _, err := git(ctx, gitCall{dir: dir, network: true, out: rep.output()},
+		"fetch", "--depth", "1", "--no-tags", "--progress", "--", p.URL, commit); err != nil {
+		return err
+	}
+	_, err := git(ctx, gitCall{dir: dir}, "checkout", "--detach", "FETCH_HEAD", "--")
+	return err
+}
+
 // install clones into a unique sibling directory, checks out the locked
 // commit or the requested version, and moves the result into place without
 // replacing anything. A failed install leaves nothing behind.
@@ -220,6 +235,29 @@ func (e *Engine) install(ctx context.Context, p *amber.Plugin, locked string, re
 			os.RemoveAll(tmp)
 		}
 	}()
+	// A locked, versioned plugin needs exactly one commit: fetch just that
+	// one. Versioned updates resolve tags, so the shallow history is never
+	// walked for ancestry. Anything else, or a refused fetch, gets the full
+	// clone below.
+	if locked != "" && p.Version != "" {
+		rep.stage("cloning")
+		if err := cloneCommit(ctx, p, tmp, locked, rep); err == nil {
+			if err := renameExclusive(tmp, p.Dir); err != nil {
+				if errors.Is(err, os.ErrExist) {
+					return errors.New("destination appeared during installation")
+				}
+				return err
+			}
+			ok = true
+			return nil
+		}
+		if err := os.RemoveAll(tmp); err != nil {
+			return err
+		}
+		if err := os.Mkdir(tmp, 0o755); err != nil {
+			return err
+		}
+	}
 	rep.stage("cloning")
 	if _, err := git(ctx, gitCall{dir: p.Parent, network: true, out: rep.output()}, "clone", "--progress", "--", p.URL, tmp); err != nil {
 		return err
@@ -279,7 +317,7 @@ func (e *Engine) update(ctx context.Context, p *amber.Plugin, rep reporter) erro
 		return errors.New("working tree is not clean; refusing to update detached checkout")
 	}
 	rep.stage("fetching")
-	if _, err := git(ctx, gitCall{dir: dir, network: true, out: rep.output()}, "fetch", "--progress", "origin"); err != nil {
+	if _, err := git(ctx, gitCall{dir: dir, network: true, out: rep.output()}, "fetch", "--progress", "--no-tags", "origin"); err != nil {
 		return err
 	}
 	ref, err := originDefault(ctx, dir)

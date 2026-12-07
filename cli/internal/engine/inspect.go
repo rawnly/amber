@@ -31,7 +31,12 @@ func (e *Engine) check(ctx context.Context, p *amber.Plugin, emit Emit) (Check, 
 	c.Current = head
 
 	rep.stage("fetching")
-	if _, err := git(ctx, gitCall{dir: p.Dir, network: true, out: rep.output()}, "fetch", "--progress", "--tags", "origin"); err != nil {
+	fetch := []string{"fetch", "--progress", "origin"}
+	if p.Version != "" {
+		// Version resolution reads local tags, so only versioned plugins need them.
+		fetch = []string{"fetch", "--progress", "--tags", "origin"}
+	}
+	if _, err := git(ctx, gitCall{dir: p.Dir, network: true, out: rep.output()}, fetch...); err != nil {
 		return c, err
 	}
 	ref, err := e.updateTarget(ctx, p)
@@ -91,18 +96,24 @@ func (e *Engine) state(ctx context.Context, p *amber.Plugin) State {
 		return st
 	}
 	st.Installed = true
-	var err error
-	if st.Head, err = revParse(ctx, p.Dir, "HEAD"); err != nil && st.Err == nil {
+	// One Git call gives the commit, the branch, and dirtiness; version
+	// resolution then reuses one ref listing instead of spawning per ref.
+	head, branch, dirty, err := checkoutState(ctx, p.Dir)
+	if err != nil && st.Err == nil {
 		st.Err = err
 	}
-	st.Branch, _ = currentBranch(ctx, p.Dir)
-	st.Dirty, _ = isDirty(ctx, p.Dir)
+	st.Head, st.Branch, st.Dirty = head, branch, dirty
 	if p.Version != "" {
-		if ref, err := resolveVersion(ctx, p.Dir, p.Version); err == nil {
-			st.VersionRef = ref
-			if target, err := revParse(ctx, p.Dir, ref); err == nil && st.Head != "" {
-				matches := target == st.Head
-				st.VersionMatches = &matches
+		if refs, err := readRefs(ctx, p.Dir); err == nil {
+			if ref, commit, err := refs.versionCommit(p.Version); err == nil {
+				st.VersionRef = ref
+				if commit == "" {
+					commit, _ = revParse(ctx, p.Dir, ref)
+				}
+				if commit != "" && st.Head != "" {
+					matches := commit == st.Head
+					st.VersionMatches = &matches
+				}
 			}
 		}
 	}

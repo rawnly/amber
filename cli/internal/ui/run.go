@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime"
 	"sync"
 
 	tea "charm.land/bubbletea/v2"
@@ -36,10 +37,44 @@ func Run(opts Options) error {
 	return nil
 }
 
+// Parallel reads several plugins' local state at once. Git state reads are
+// process-bound, so they leave the CPU mostly idle; the default is one worker
+// per CPU.
+func Parallel(parallel int) int {
+	if parallel <= 0 {
+		return runtime.NumCPU()
+	}
+	return parallel
+}
+
+// States reads local state for every plugin concurrently instead of one after
+// another. Each read is independent and touches no shared files.
+func States(ctx context.Context, s *Session, plugins []amber.Plugin, parallel int) map[string]engine.State {
+	states := make(map[string]engine.State, len(plugins))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, Parallel(parallel))
+	for i := range plugins {
+		p := &plugins[i]
+		wg.Add(1)
+		go func(p *amber.Plugin) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			st := s.Backend.State(ctx, p)
+			mu.Lock()
+			states[p.Name] = st
+			mu.Unlock()
+		}(p)
+	}
+	wg.Wait()
+	return states
+}
+
 // RunPlain runs an operation without the full-screen interface, printing one
 // line per plugin; for pipes, logs, and CI.
 func RunPlain(ctx context.Context, w io.Writer, s *Session, op Op, target string, parallel int, reload bool) error {
-	plugins, err := selectPlugins(ctx, s, op, target)
+	plugins, err := selectPlugins(ctx, s, op, target, parallel)
 	if err != nil {
 		return err
 	}
@@ -47,9 +82,7 @@ func RunPlain(ctx context.Context, w io.Writer, s *Session, op Op, target string
 		lipgloss.Fprintf(w, "%s nothing to %s\n", styleDim.Render("·"), op)
 		return nil
 	}
-	if parallel <= 0 {
-		parallel = 4
-	}
+	parallel = Parallel(parallel)
 	var (
 		mu      sync.Mutex
 		wg      sync.WaitGroup
@@ -112,7 +145,7 @@ func RunPlain(ctx context.Context, w io.Writer, s *Session, op Op, target string
 	return nil
 }
 
-func selectPlugins(ctx context.Context, s *Session, op Op, target string) ([]*amber.Plugin, error) {
+func selectPlugins(ctx context.Context, s *Session, op Op, target string, parallel int) ([]*amber.Plugin, error) {
 	if target != "" {
 		p, ok := s.Info.Find(target)
 		if !ok {
@@ -123,13 +156,14 @@ func selectPlugins(ctx context.Context, s *Session, op Op, target string) ([]*am
 		}
 		return []*amber.Plugin{p}, nil
 	}
+	states := States(ctx, s, s.Info.Plugins, parallel)
 	var out []*amber.Plugin
 	for i := range s.Info.Plugins {
 		p := &s.Info.Plugins[i]
 		if !p.Managed() {
 			continue
 		}
-		r := &row{p: p, state: s.Backend.State(ctx, p), hasState: true}
+		r := &row{p: p, state: states[p.Name], hasState: true}
 		if eligible(op, r) {
 			out = append(out, p)
 		}

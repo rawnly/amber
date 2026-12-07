@@ -142,7 +142,7 @@ amber doctor                   # check that everything is wired up
 | `self-update` | Updates the command and the library. See [Updating Amber](#-updating-amber). |
 
 ```
-  -j, --jobs int        how many plugins to work on at once (default 4)
+  -j, --jobs int        how many plugins to work on at once (default: one per CPU)
       --no-reload       don't reload the Rex config after plugins change
       --plain           print plain lines instead of opening the plugin window
       --server string   Rex server address: socket path, unix:// URL, or host:port
