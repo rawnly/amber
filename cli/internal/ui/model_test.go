@@ -487,3 +487,29 @@ func TestRenderFitsWidthWithAMissingPluginsPath(t *testing.T) {
 		}
 	}
 }
+
+func TestCursorStaysVisibleInAOneLineBody(t *testing.T) {
+	b := &fakeBackend{}
+	m := newTestModel(b, OpNone)
+	m.width, m.height = 80, 7
+	drive(t, m, connectedMsg{s: testSession(b)})
+	m.render()
+	if m.bodyHeight != 1 {
+		t.Fatalf("bodyHeight = %d, want 1", m.bodyHeight)
+	}
+	cur := m.order()[1]
+	m.cursor = 1
+	out := ansi.Strip(m.render())
+	seen := false
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "›") {
+			seen = true
+			if !strings.Contains(line, cur.p.Name) {
+				t.Fatalf("the cursor is not on %s:\n%s", cur.p.Name, out)
+			}
+		}
+	}
+	if !seen {
+		t.Fatalf("no cursor row on screen:\n%s", out)
+	}
+}

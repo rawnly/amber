@@ -127,7 +127,9 @@ func (m *model) render() string {
 				m.scroll = cursorLine
 			}
 			if cursorLine >= m.scroll+bodyHeight-1 {
-				m.scroll = cursorLine - bodyHeight + 2
+				// Never scroll past the cursor: with a one-line body there is no
+				// room for context below it.
+				m.scroll = min(cursorLine-bodyHeight+2, cursorLine)
 			}
 		}
 		m.scroll = clamp(m.scroll, 0, max(0, len(body)-bodyHeight))
