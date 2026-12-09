@@ -1,0 +1,50 @@
+---
+/**
+ * A panel of shell or Lua lines. A line starting with "$ " is a command, so
+ * its prompt goes amber; a line starting with "# " is a comment and goes
+ * muted. Everything else is plain.
+ *
+ * With `lang`, the lines are highlighted with Shiki instead.
+ *
+ * The markup is built as one string: inside a <pre> any indentation in the
+ * template would render as whitespace.
+ */
+import { highlight } from "../lib/highlight";
+
+interface Props {
+  lines: string[];
+  /** Highlight the lines as this language instead of as shell. */
+  lang?: "lua";
+  label?: string;
+  class?: string;
+}
+
+const { lines, lang, label, class: className = "" } = Astro.props;
+
+const escape = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+const markup = lang
+  ? highlight(lines.join("\n"), lang)
+  : lines
+  .map((line) => {
+    if (line.startsWith("$ ")) return `<span class="text-amber">$</span> ${escape(line.slice(2))}`;
+    if (line.startsWith("# ")) return `<span class="text-faint">${escape(line)}</span>`;
+    return escape(line);
+  })
+  .join("\n");
+---
+
+<div class={`overflow-hidden rounded-lg bg-panel ring-1 ring-line ${className}`}>
+  {
+    label && (
+      <div class="flex items-center gap-2 bg-button/60 px-4 py-2">
+        <span class="size-2 rounded-full bg-amber/70" />
+        <span class="font-mono text-xs text-muted">{label}</span>
+      </div>
+    )
+  }
+  <pre
+    class="overflow-x-auto px-4 py-4 font-mono text-xs text-fg/85"
+  ><code set:html={markup} /></pre>
+</div>

@@ -1,0 +1,264 @@
+@import "tailwindcss";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/inter";
+@plugin "@tailwindcss/typography";
+
+/* Palette from docs/brand.md, dark table. The page is dark only; the window
+   picks its own colours from the terminal it runs in. */
+@theme {
+  --color-amber: #ffb000;
+  --color-amber-hi: #ffd780;
+  --color-ink: #1c1b1a;
+  --color-fg: #e6e1dc;
+  --color-muted: #9a9590;
+  --color-faint: #4a4744;
+  --color-button: #272727;
+  /* Dark surfaces, flat. The page sits on bg, panels on panel, rings use line. */
+  --color-bg: #181818;
+  --color-panel: #1f1f1f;
+  --color-line: #313131;
+  --color-ok: #8bc37a;
+  --color-fail: #e8686a;
+  --color-ref: #7aa8e8;
+  --color-commit: #c49ae8;
+  --color-local: #6cc4c4;
+  --color-warn: #e8c468;
+
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+
+  /* One curve for everything that moves: mass and spring, never a default. */
+  --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: --alpha(var(--color-amber) / 28%);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-mono);
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@utility container-page {
+  width: 100%;
+  max-width: 68rem;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+/* The wordmark: ink on amber, as the title badge in the window. */
+@utility wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  background-color: var(--color-amber);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+@utility prose-lede {
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  color: var(--color-muted);
+  & strong {
+    color: var(--color-fg);
+    font-weight: 500;
+  }
+  & code {
+    color: var(--color-fg);
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+}
+
+/* Hero heading: the one gradient on the page, on the text only. */
+@utility text-hero {
+  background-image: linear-gradient(to right, #ffffff, #9b9b9b);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+/* Scroll reveal. Only hidden once the script has marked the page, so the page
+   still reads without JavaScript. */
+.js [data-reveal] {
+  opacity: 0;
+  filter: blur(12px);
+  transform: translateY(4rem);
+  transition:
+    opacity 800ms var(--ease-fluid),
+    filter 800ms var(--ease-fluid),
+    transform 800ms var(--ease-fluid);
+}
+
+.js [data-reveal][data-shown] {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+}
+
+/* Tagline: each word lights up as it crosses the trigger line. */
+.tagline-word {
+  color: --alpha(var(--color-fg) / 30%);
+  transition: color 700ms var(--ease-fluid);
+}
+
+.tagline-word[data-lit],
+html:not(.js) .tagline-word {
+  color: var(--color-fg);
+}
+/* Markdown, in the docs. Colours come from the same dark table as the rest of
+   the page; the typography plugin only supplies the rhythm. These rules are
+   unlayered on purpose: the plugin's `.prose` variables land in a layer, and a
+   layered rule would lose to them. */
+.prose-amber {
+  --tw-prose-body: var(--color-muted);
+  --tw-prose-headings: var(--color-fg);
+  --tw-prose-lead: var(--color-muted);
+  --tw-prose-links: var(--color-amber);
+  --tw-prose-bold: var(--color-fg);
+  --tw-prose-counters: var(--color-muted);
+  --tw-prose-bullets: var(--color-faint);
+  --tw-prose-hr: var(--color-faint);
+  --tw-prose-quotes: var(--color-fg);
+  --tw-prose-quote-borders: var(--color-amber);
+  --tw-prose-captions: var(--color-muted);
+  --tw-prose-code: var(--color-fg);
+  --tw-prose-pre-code: var(--color-fg);
+  --tw-prose-pre-bg: var(--color-panel);
+  --tw-prose-th-borders: var(--color-faint);
+  --tw-prose-td-borders: color-mix(in oklab, var(--color-faint) 55%, transparent);
+  --tw-prose-kbd: var(--color-fg);
+}
+
+.prose-amber a {
+  text-decoration-color: color-mix(in oklab, var(--color-amber) 35%, transparent);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  transition: text-decoration-color 300ms var(--ease-fluid);
+}
+
+.prose-amber a:hover {
+  text-decoration-color: var(--color-amber);
+}
+
+.prose-amber :is(code)::before,
+.prose-amber :is(code)::after {
+  content: none;
+}
+
+.prose-amber :not(pre) > code {
+  background-color: var(--color-button);
+  border-radius: var(--radius-sm);
+  padding: 0.1em 0.32em;
+  font-size: 0.88em;
+  font-weight: 400;
+}
+
+.prose-amber pre {
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-line);
+  padding: --spacing(4);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+/* The copy button the page script adds to every code block. */
+.prose-amber pre [data-copy] {
+  position: absolute;
+  top: --spacing(2);
+  right: --spacing(2);
+  opacity: 0;
+  transition:
+    opacity 300ms var(--ease-fluid),
+    color 300ms var(--ease-fluid),
+    transform 160ms var(--ease-fluid);
+}
+
+.prose-amber pre:hover [data-copy],
+.prose-amber pre [data-copy]:focus-visible,
+.prose-amber pre [data-copy][data-state="copied"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .prose-amber pre [data-copy] {
+    opacity: 1;
+  }
+}
+
+/* Long commands and wide tables scroll inside the article instead of pushing
+   the page sideways on a phone. */
+.prose-amber pre,
+.prose-amber table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.prose-amber table {
+  display: block;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.prose-amber :is(h2, h3, h4) {
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  scroll-margin-top: --spacing(24);
+}
+
+.prose-amber :is(h2, h3, h4) code {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .js [data-reveal] {
+    filter: none;
+    transform: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

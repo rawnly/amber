@@ -1,0 +1,123 @@
+---
+import SiteNav from "../components/SiteNav.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Marks the page before first paint, so scroll reveals hide content only
+         when the script that shows it again will run. -->
+    <script is:inline>document.documentElement.classList.add("js");</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#1C1B1A" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="/img/social-card.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content="/img/social-card.png" />
+  </head>
+  <body class="flex min-h-dvh flex-col">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-amber focus:rounded-sm focus:px-3 focus:py-2 focus:font-mono focus:text-sm focus:font-bold focus:text-ink"
+    >
+      skip to content
+    </a>
+
+    <SiteNav />
+
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+
+    <SiteFooter />
+
+    <script>
+      // Docs code blocks get the same copy button as the install box.
+      for (const pre of document.querySelectorAll<HTMLPreElement>(".prose-amber pre")) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "copy";
+        button.dataset.copy = pre.querySelector("code")?.textContent ?? pre.textContent ?? "";
+        button.setAttribute("aria-label", "Copy this code");
+        button.className =
+          "min-w-[7ch] rounded-sm bg-button px-2 py-1 font-mono text-xs text-muted ring-1 ring-line hover:text-fg active:scale-[0.98] data-[state=copied]:text-ok";
+        pre.append(button);
+      }
+
+      // Copy buttons. The command is the whole reason someone is here, so it
+      // should never require selecting text on a phone.
+      for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+        button.addEventListener("click", async () => {
+          const text = button.dataset.copy ?? "";
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            return;
+          }
+          // Keep the original label once: a second click inside the timeout
+          // would otherwise read "copied" back as the label and keep it forever.
+          button.dataset.label ??= button.textContent ?? "";
+          button.textContent = "copied";
+          button.dataset.state = "copied";
+          window.clearTimeout(Number(button.dataset.timer));
+          button.dataset.timer = String(
+            window.setTimeout(() => {
+              button.textContent = button.dataset.label ?? "";
+              delete button.dataset.state;
+            }, 1400),
+          );
+        });
+      }
+
+      // Scroll reveal: each marked block fades up once as it enters the view.
+      const revealObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            (entry.target as HTMLElement).dataset.shown = "";
+            revealObserver.unobserve(entry.target);
+          }
+        },
+        { rootMargin: "0px 0px -10% 0px" },
+      );
+      for (const element of document.querySelectorAll("[data-reveal]")) revealObserver.observe(element);
+
+      // Tagline: a word lights up once it crosses a line 40% from the bottom
+      // of the view, and dims again when scrolled back below it.
+      const wordObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const word = entry.target as HTMLElement;
+            const above = entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
+            if (entry.isIntersecting || above) word.dataset.lit = "";
+            else delete word.dataset.lit;
+          }
+        },
+        { rootMargin: "0px 0px -40% 0px" },
+      );
+      for (const word of document.querySelectorAll(".tagline-word")) wordObserver.observe(word);
+    </script>
+  </body>
+</html>

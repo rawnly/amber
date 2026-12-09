@@ -1,0 +1,375 @@
+---
+import Page from "../layouts/Page.astro";
+import Code from "../components/Code.astro";
+import InstallBox from "../components/InstallBox.astro";
+import "../styles/global.css";
+
+const repo = "https://github.com/rawnly/amber";
+
+const tagline = ["Config load never installs.", "Nothing moves until you say so."];
+
+const benefits = [
+  {
+    name: "Every machine loads the same code",
+    detail:
+      "amber-lock.json records a commit and version per plugin. Commit it, and amber restore checks out exactly those commits anywhere.",
+  },
+  {
+    name: "One table in the config you already have",
+    detail: "Declare plugins in init.lua with a single setup call. No second config file to keep in sync.",
+  },
+  {
+    name: "Builds that run themselves",
+    detail: "A shell command or a Lua function runs after install and after update, so compiled plugins stay current.",
+  },
+  {
+    name: "One repository, several plugins",
+    detail: "Load several plugins from subdirectories of one repository, each on its own commit.",
+  },
+  {
+    name: "Local plugins stay yours",
+    detail: "Point a spec at a path and amber loads it as it is. It never fetches, resets, or locks it.",
+  },
+];
+
+const steps = [
+  {
+    title: "Declare",
+    detail: "Add amber.setup to your Rex config and list the plugins you want.",
+    code: ["$ $EDITOR ~/.config/rex/init.lua"],
+  },
+  {
+    title: "Install",
+    detail: "Clones what is missing, records each commit, and reloads Rex so the plugins load.",
+    code: ["$ amber install"],
+  },
+  {
+    title: "Commit the lockfile",
+    detail: "On another machine, restore checks out the same commits. Updates happen only when you ask.",
+    code: ["$ amber restore"],
+  },
+];
+
+const commands = [
+  {
+    name: "amber install",
+    detail: "Clones missing plugins. Uses the locked commit when there is one; otherwise records the new commit.",
+  },
+  {
+    name: "amber outdated",
+    detail: "Fetches and shows what an update would change. Changes nothing.",
+  },
+  {
+    name: "amber update owner/repo",
+    detail: "Moves a plugin to the newest commit or version and rewrites its lock entry. Never resets local changes.",
+  },
+  {
+    name: "amber restore",
+    detail: "Checks out the locked commits, installing what is missing. Refuses a dirty checkout.",
+  },
+  {
+    name: "amber doctor",
+    detail: "Checks Git, the Rex connection, the library version, the lockfile, leftovers, and every plugin.",
+  },
+];
+
+const keys: Array<[string, string]> = [
+  ["I U R B C", "Every plugin"],
+  ["i u r b c", "Plugin under the cursor"],
+  ["X", "Clean"],
+  ["enter", "Details"],
+  ["L", "Output"],
+  ["A", "Actions"],
+  ["?", "Help"],
+  ["q", "Quit"],
+];
+
+const faq = [
+  {
+    question: "Does reloading Rex install or update plugins?",
+    answer:
+      "No. Config load and rex config check read your specs and load modules. Only amber install, update, and restore touch Git, and only when you run them.",
+  },
+  {
+    question: "Where do plugins live?",
+    answer:
+      "In $XDG_DATA_HOME/rex/plugins, or ~/.local/share/rex/plugins when that is unset, one directory per owner and repository. Set root in amber.setup to move them.",
+  },
+  {
+    question: "Will an update overwrite my local changes?",
+    answer:
+      "No. Update never resets local changes, and restore refuses a dirty checkout. Commit or stash your edits first.",
+  },
+  {
+    question: "Should I commit amber-lock.json?",
+    answer:
+      "Yes. It holds a commit and version per plugin and nothing else, so it is safe to commit and lets every machine restore the same set.",
+  },
+  {
+    question: "Are plugins sandboxed?",
+    answer:
+      "No. Plugins and their build commands are trusted code that runs with the Rex server's privileges. Read them before you install them.",
+  },
+  {
+    question: "How do I remove a plugin?",
+    answer:
+      "Delete its spec from your config, then run amber clean. It asks before deleting the checkout. Files a build placed outside the plugin directory stay.",
+  },
+  {
+    question: "How do I update amber itself?",
+    answer: "With Homebrew, brew upgrade amber-rex. With the install script, amber self-update.",
+  },
+  {
+    question: "Can my coding agent write a plugin?",
+    answer:
+      "Yes. The repository ships an agent skill for writing Amber plugins, so your agent can add one without guessing at the API.",
+  },
+];
+
+const linkClass =
+  "font-mono text-sm text-amber underline decoration-amber/30 underline-offset-4 transition-[text-decoration-color] duration-300 ease-[var(--ease-fluid)] hover:decoration-amber";
+---
+
+<Page
+  title="amber — a plugin manager for Rex"
+  description="Declare Rex plugins in your config, install them with one command, and keep each at the commit you picked. Config load never installs."
+>
+  <!-- Hero -->
+  <section class="container-page pt-16 pb-16 md:pt-24">
+    <div data-reveal>
+      <p class="font-mono text-xs text-amber">Free and open source, Apache 2.0</p>
+      <h1 class="text-hero mt-4 max-w-[680px] font-mono text-5xl font-bold md:text-6xl">
+        A plugin manager<br class="max-sm:hidden" /> for Rex
+      </h1>
+      <p class="prose-lede mt-6 max-w-[680px]">
+        Declare plugins in your Rex config, install them with one command, and keep every one at
+        the commit you picked. Reloading Rex never installs anything.
+      </p>
+    </div>
+
+    <InstallBox id="install" class="mt-10" />
+  </section>
+
+  <section class="container-page pb-24">
+    <figure data-reveal>
+      <img
+        src="/img/plugin-window.webp"
+        width="2400"
+        height="1517"
+        alt="The amber plugin window in a Rex floating pane: a toolbar of home, install, update, restore, build, check, clean, log, actions and help, then Installed (4) with each commit, branch and version marker."
+        class="w-full rounded-lg"
+        fetchpriority="high"
+        decoding="async"
+      />
+      <figcaption class="mt-3 font-mono text-xs text-muted">
+        Four plugins, each at its commit, in a Rex floating pane. Run <code class="text-fg/70"
+          >amber</code
+        > to open it.
+      </figcaption>
+    </figure>
+  </section>
+
+  <!-- Tagline reveal: each word lights up as it crosses the trigger line. -->
+  <section class="py-24" aria-label="Tagline">
+    <div class="container-page">
+      <p class="max-w-[680px] font-mono text-4xl font-bold tracking-tight text-balance" data-tagline>
+        {
+          tagline.map((line) => (
+            <span class="block">
+              {line.split(" ").map((word) => (
+                <>
+                  <span class="tagline-word">{word}</span>{" "}
+                </>
+              ))}
+            </span>
+          ))
+        }
+      </p>
+    </div>
+  </section>
+
+  <!-- Problem to solution -->
+  <section class="py-24">
+    <div class="container-page grid gap-12 md:grid-cols-2 md:gap-16">
+      <div data-reveal>
+        <h2 class="max-w-[680px] text-3xl font-bold md:text-4xl">Reloads that stay reloads</h2>
+        <p class="prose-lede mt-6">
+          A plugin manager that fetches on startup can change your setup in the middle of a reload.
+          amber keeps the two apart. Config load reads specs and loads modules: no Git, no network,
+          no commit moving underneath you.
+        </p>
+        <p class="prose-lede mt-4">
+          When you want something to move, you run a command, and it tells you what it changed.
+          <code>rex config check</code> runs setup too. It is a check, not an installer.
+        </p>
+      </div>
+
+      <div data-reveal>
+        <Code
+          label="~/.config/rex/init.lua"
+          lang="lua"
+          lines={[
+            'local amber = dofile(os.getenv("HOME") ..',
+            '  "/.local/share/rex/amber/amber.lua")',
+            "",
+            "amber.setup({",
+            "  plugins = {",
+            '    { "rawnly/smart-splits-backend-rex",',
+            '      main = "smart-splits-rex",',
+            "      opts = { resize_amount = 3 } },",
+            "  },",
+            "})",
+          ]}
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- Benefits -->
+  <section class="py-24">
+    <div class="container-page">
+      <h2 class="max-w-[680px] text-3xl font-bold md:text-4xl" data-reveal>What you get</h2>
+      <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {
+          benefits.map((benefit, index) => (
+            <li
+              data-reveal
+              style={`transition-delay: ${index * 80}ms`}
+              class="rounded-lg bg-panel p-6 ring-1 ring-line"
+            >
+              <h3 class="text-base font-bold tracking-tight text-fg">{benefit.name}</h3>
+              <p class="mt-2 text-sm text-muted">{benefit.detail}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section id="how" class="scroll-mt-24 py-24">
+    <div class="container-page">
+      <h2 class="max-w-[680px] text-3xl font-bold md:text-4xl" data-reveal>Three steps, then it stays put</h2>
+      <ol class="mt-12 grid gap-8 md:grid-cols-3">
+        {
+          steps.map((step, index) => (
+            <li data-reveal style={`transition-delay: ${index * 80}ms`}>
+              <span class="font-mono text-xs text-amber tabular-nums">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <h3 class="mt-2 text-xl font-bold">{step.title}</h3>
+              <p class="mt-2 text-sm text-muted">{step.detail}</p>
+              <Code lines={step.code} class="mt-4" />
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <!-- The window -->
+  <section id="window" class="scroll-mt-24 py-24">
+    <div class="container-page" data-reveal>
+      <h2 class="max-w-[680px] text-3xl font-bold md:text-4xl">Familiar at a glance</h2>
+      <p class="prose-lede mt-6 max-w-[680px]">
+        Plugins are grouped by state: working, failed, updated, updates available, needs attention,
+        not installed, installed, local, disabled. Every row shows its commit and version, and a
+        progress bar while Git or a build runs.
+      </p>
+
+      <dl class="mt-8 grid max-w-[680px] gap-x-8 gap-y-2 sm:grid-cols-2">
+        {
+          keys.map(([key, meaning]) => (
+            <div class="flex items-baseline gap-3">
+              <dt class="w-24 shrink-0">
+                <kbd class="rounded-sm bg-button px-2 py-1 font-mono text-xs text-fg/85 ring-1 ring-line">
+                  {key}
+                </kbd>
+              </dt>
+              <dd class="text-sm text-muted">{meaning}</dd>
+            </div>
+          ))
+        }
+      </dl>
+
+      <p class="prose-lede mt-8 max-w-[680px]">
+        The actions view shows what Rex gained from your config, grouped by the plugin or action file
+        that registered it, with the name a key binding uses and the argument signature.
+      </p>
+    </div>
+  </section>
+
+  <!-- Commands -->
+  <section id="commands" class="scroll-mt-24 py-24">
+    <div class="container-page">
+      <div data-reveal>
+        <h2 class="max-w-[680px] text-3xl font-bold md:text-4xl">Commands that say what they changed</h2>
+        <p class="prose-lede mt-6 max-w-[680px]">
+          In a terminal, install, update, restore, build and outdated open the window and start right
+          away. Piped, or with <code>--plain</code>, they print one line per plugin and exit nonzero
+          if any plugin failed.
+        </p>
+      </div>
+
+      <ol class="mt-12 divide-y divide-line overflow-hidden rounded-lg bg-panel ring-1 ring-line" data-reveal>
+        {
+          commands.map((command, index) => (
+            <li class="grid grid-cols-[2rem_1fr] gap-x-4 px-6 py-4 md:grid-cols-[2rem_16rem_1fr] md:gap-x-8">
+              <span class="font-mono text-xs text-muted tabular-nums">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <code class="font-mono text-sm font-medium text-fg">{command.name}</code>
+              <p class="col-start-2 mt-2 text-sm text-muted md:col-start-3 md:mt-0">{command.detail}</p>
+            </li>
+          ))
+        }
+      </ol>
+
+      <div class="mt-8 grid gap-6 sm:grid-cols-2" data-reveal>
+        <Code lines={["$ amber", "$ amber list --json"]} label="Scripts" />
+        <Code lines={["$ rex do amber_install", "$ rex do amber op=status"]} label="From Rex" />
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="scroll-mt-24 py-24">
+    <div class="container-page">
+      <h2 class="max-w-[680px] text-3xl font-bold md:text-4xl" data-reveal>Questions</h2>
+      <div class="mt-12 max-w-[680px] space-y-3" data-reveal>
+        {
+          faq.map((item) => (
+            <details class="group rounded-lg bg-panel ring-1 ring-line has-[summary:focus-visible]:outline-2 has-[summary:focus-visible]:outline-offset-2 has-[summary:focus-visible]:outline-amber">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-6 py-4 text-base font-medium text-fg transition-[background-color] duration-300 ease-[var(--ease-fluid)] hover:bg-button focus-visible:outline-none group-open:rounded-b-none [&::-webkit-details-marker]:hidden">
+                {item.question}
+                <span
+                  aria-hidden="true"
+                  class="font-mono text-base text-muted transition-transform duration-300 ease-[var(--ease-fluid)] group-open:rotate-45"
+                >
+                  +
+                </span>
+              </summary>
+              <p class="px-6 pt-4 pb-6 text-sm text-muted">{item.answer}</p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Final call to action, identical to the hero's -->
+  <section class="py-24">
+    <div class="container-page" data-reveal>
+      <h2 class="max-w-[680px] text-3xl font-bold md:text-4xl">Install amber</h2>
+      <p class="prose-lede mt-6 max-w-[680px]">
+        Free and open source under Apache 2.0. Nothing to sign up for. To stop using it, delete the
+        setup call from your config; amber clean removes the checkouts.
+      </p>
+      <InstallBox class="mt-10" />
+      <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <a class={linkClass} href={`${repo}#readme`}>Read the readme</a>
+        <a class={linkClass} href="/docs/plugin-authoring">Write a plugin</a>
+      </div>
+    </div>
+  </section>
+</Page>

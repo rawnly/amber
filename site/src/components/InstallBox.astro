@@ -1,0 +1,65 @@
+---
+/**
+ * The install commands with copy buttons. The same box opens and closes the
+ * homepage, so the first and the last call to action are identical.
+ *
+ * Commands are strings, not template markup: inside `whitespace: pre` any
+ * template indentation would render as visible whitespace.
+ */
+interface Props {
+  id?: string;
+  class?: string;
+}
+
+const { id, class: className = "" } = Astro.props;
+
+const installUrl = "https://raw.githubusercontent.com/rawnly/amber/main/install.sh";
+
+const methods = [
+  {
+    label: "Homebrew",
+    copy: "brew tap rawnly/amber https://github.com/rawnly/amber\nbrew trust rawnly/amber\nbrew install amber-rex",
+    lines: [
+      "brew tap rawnly/amber https://github.com/rawnly/amber",
+      "brew trust rawnly/amber",
+      "brew install amber-rex",
+    ],
+  },
+  {
+    label: "Install script",
+    copy: `curl -fsSL ${installUrl} | sh`,
+    lines: [`curl -fsSL ${installUrl} | sh`],
+  },
+];
+
+const prompt = (line: string) => `<span class="text-amber">$</span> ${line}`;
+---
+
+<div id={id} class={`max-w-[680px] scroll-mt-24 ${className}`}>
+  <div class="overflow-hidden rounded-lg bg-panel ring-1 ring-line">
+    {
+      methods.map((method, index) => (
+        <div class:list={["px-4 py-3", index > 0 && "bg-button/40"]}>
+          <div class="flex items-center justify-between gap-3">
+            <span class="font-mono text-xs text-muted">{method.label}</span>
+            <button
+              type="button"
+              data-copy={method.copy}
+              class="min-w-[7ch] rounded-sm bg-button px-2 py-1 font-mono text-xs text-muted ring-1 ring-line transition-[color,background-color,transform] duration-300 ease-[var(--ease-fluid)] hover:bg-line hover:text-fg active:scale-[0.98] data-[state=copied]:text-ok"
+              aria-label={`Copy the ${method.label} commands`}
+            >
+              copy
+            </button>
+          </div>
+          <code
+            class="mt-2 block overflow-x-auto font-mono text-xs whitespace-pre text-fg/90 max-sm:break-all max-sm:whitespace-pre-wrap"
+            set:html={method.lines.map(prompt).join("\n")}
+          />
+        </div>
+      ))
+    }
+  </div>
+  <p class="mt-3 font-mono text-xs text-muted">
+    macOS and Linux, on the machine running the Rex server. Needs Git and a POSIX shell.
+  </p>
+</div>

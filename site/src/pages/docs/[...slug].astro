@@ -1,0 +1,125 @@
+---
+import { getCollection, render } from "astro:content";
+import Page from "../../layouts/Page.astro";
+import { docs as meta } from "../../lib/docs";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("docs");
+  return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+
+const index = meta.findIndex((doc) => doc.id === entry.id);
+const current = index >= 0 ? meta[index] : undefined;
+const previous = index > 0 ? meta[index - 1] : undefined;
+const next = index >= 0 ? meta[index + 1] : undefined;
+const sections = headings.filter((heading) => heading.depth === 2);
+
+const editUrl = `https://github.com/rawnly/amber/blob/main/docs/${entry.id}.md`;
+
+const motion = "duration-300 ease-[var(--ease-fluid)]";
+---
+
+<Page
+  title={`${current?.label ?? entry.id} — amber docs`}
+  description={current?.summary ?? "The amber docs."}
+>
+  <div class="container-page grid gap-12 py-12 lg:grid-cols-[13rem_1fr] lg:gap-16 lg:py-16">
+    <aside class="lg:sticky lg:top-24 lg:self-start">
+      <a class={`px-3 font-mono text-xs text-muted transition-[color] ${motion} hover:text-fg`} href="/docs"
+        >Docs</a
+      >
+      <nav class="mt-3" aria-label="Docs">
+        <ul class="space-y-1">
+          {
+            meta.map((doc) => (
+              <li>
+                <a
+                  class:list={[
+                    `block rounded-md px-3 py-2 font-mono text-xs transition-[color,background-color] ${motion}`,
+                    doc.id === entry.id
+                      ? "bg-button text-fg ring-1 ring-line"
+                      : "text-muted hover:bg-panel hover:text-fg",
+                  ]}
+                  href={`/docs/${doc.id}`}
+                  aria-current={doc.id === entry.id ? "page" : undefined}
+                >
+                  {doc.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      {
+        sections.length > 0 && (
+          <nav class="mt-8 hidden lg:block" aria-label="On this page">
+            <p class="px-3 font-mono text-xs text-muted">On this page</p>
+            <ul class="mt-2 space-y-1">
+              {sections.map((heading) => (
+                <li>
+                  <a
+                    class={`block rounded-md px-3 py-1 text-xs text-muted transition-[color,background-color] ${motion} hover:bg-panel hover:text-fg`}
+                    href={`#${heading.slug}`}
+                  >
+                    {heading.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
+    </aside>
+
+    <article class="min-w-0">
+      <header data-reveal>
+        <h1 class="text-hero max-w-[680px] font-mono text-4xl font-bold md:text-5xl">
+          {current?.label ?? entry.id}
+        </h1>
+        {current?.summary && <p class="prose-lede mt-4 max-w-[680px]">{current.summary}</p>}
+      </header>
+
+      <div class="prose prose-amber mt-10 max-w-[46rem]">
+        <Content />
+      </div>
+
+      <nav class="mt-16 grid max-w-[46rem] gap-4 sm:grid-cols-2" aria-label="Previous and next">
+        {
+          previous ? (
+            <a
+              class={`rounded-lg bg-panel px-6 py-4 ring-1 ring-line transition-[background-color,transform] ${motion} hover:bg-button active:scale-[0.98]`}
+              href={`/docs/${previous.id}`}
+            >
+              <span class="block font-mono text-xs text-muted">Previous</span>
+              <span class="mt-1 block font-mono text-sm text-fg">← {previous.label}</span>
+            </a>
+          ) : (
+            <span class="max-sm:hidden" />
+          )
+        }
+        {
+          next && (
+            <a
+              class={`rounded-lg bg-panel px-6 py-4 text-right ring-1 ring-line transition-[background-color,transform] ${motion} hover:bg-button active:scale-[0.98]`}
+              href={`/docs/${next.id}`}
+            >
+              <span class="block font-mono text-xs text-muted">Next</span>
+              <span class="mt-1 block font-mono text-sm text-fg">{next.label} →</span>
+            </a>
+          )
+        }
+      </nav>
+
+      <p class="mt-6 max-w-[46rem] font-mono text-xs">
+        <a
+          class={`text-muted underline decoration-line underline-offset-4 transition-[color,text-decoration-color] ${motion} hover:text-fg hover:decoration-fg`}
+          href={editUrl}>Edit this page on GitHub</a
+        >
+      </p>
+    </article>
+  </div>
+</Page>

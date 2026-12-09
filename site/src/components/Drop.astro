@@ -1,0 +1,21 @@
+---
+// The mark: an amber drop with a dark inclusion, from assets/brand/logo.svg.
+// Do not recolour, outline, or animate it.
+const { class: className = "size-5" } = Astro.props;
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 100 100"
+  fill="none"
+  aria-hidden="true"
+  class={className}
+>
+  <path d="M50 6C50 6 84 42 84 63A34 34 0 0 1 16 63C16 42 50 6 50 6Z" fill="#FFB000"></path>
+  <path
+    d="M30 58C30 50 36 40 41 34"
+    stroke="#FFD780"
+    stroke-width="5"
+    stroke-linecap="round"></path>
+  <circle cx="54" cy="66" r="10" fill="#1C1B1A"></circle>
+</svg>

@@ -1,0 +1,66 @@
+---
+import { getCollection } from "astro:content";
+import Page from "../../layouts/Page.astro";
+import { docs as meta } from "../../lib/docs";
+
+// Which of the published docs actually have a file, so a missing one is a
+// build failure here rather than a dead sidebar link.
+const entries = await getCollection("docs");
+const available = new Set(entries.map((entry) => entry.id));
+const missing = meta.filter((doc) => !available.has(doc.id));
+if (missing.length > 0) {
+  throw new Error(`docs listed in src/lib/docs.ts have no file: ${missing.map((d) => d.id).join(", ")}`);
+}
+
+const extra = entries.filter((entry) => !meta.some((doc) => doc.id === entry.id));
+
+const motion = "duration-300 ease-[var(--ease-fluid)]";
+const card = `group block rounded-lg bg-panel p-6 ring-1 ring-line transition-[background-color,transform] ${motion} hover:bg-button active:scale-[0.98]`;
+---
+
+<Page
+  title="Docs — amber"
+  description="The amber docs: writing a plugin and the architecture. Readable here or on GitHub."
+>
+  <div class="container-page py-16 md:py-24">
+    <header data-reveal>
+      <h1 class="text-hero max-w-[680px] font-mono text-5xl font-bold md:text-6xl">Docs</h1>
+      <p class="prose-lede mt-6 max-w-[680px]">
+        Two documents, rendered from the repository as they are. The full manual is the readme;
+        these are the parts worth reading on their own.
+      </p>
+    </header>
+
+    <ul class="mt-12 grid gap-4 md:grid-cols-2">
+      {
+        meta.map((doc, index) => (
+          <li data-reveal style={`transition-delay: ${index * 80}ms`}>
+            <a class={`${card} h-full`} href={`/docs/${doc.id}`}>
+              <span class={`font-mono text-base font-bold text-fg transition-[color] ${motion} group-hover:text-amber`}>
+                {doc.label}
+              </span>
+              <span class="mt-2 block text-sm text-muted">{doc.summary}</span>
+            </a>
+          </li>
+        ))
+      }
+      {
+        extra.map((entry) => (
+          <li data-reveal>
+            <a class={`${card} h-full`} href={`/docs/${entry.id}`}>
+              <span class="font-mono text-base font-bold text-fg">{entry.id}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="mt-12 flex flex-wrap items-center gap-x-6 gap-y-3" data-reveal>
+      <p class="text-sm text-muted">Looking for the spec options, or how a build runs?</p>
+      <a
+        class={`font-mono text-sm text-amber underline decoration-amber/30 underline-offset-4 transition-[text-decoration-color] ${motion} hover:decoration-amber`}
+        href="https://github.com/rawnly/amber#readme">Read the readme</a
+      >
+    </div>
+  </div>
+</Page>

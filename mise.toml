@@ -82,9 +82,24 @@ dir = "cli"
 run = "test -z \"$(gofmt -l .)\" || { gofmt -l .; exit 1; }"
 
 [tasks.check]
-description = "Check formatting, lint, types, Lua syntax, and tests"
-depends = ["fmt:check", "cli:fmt:check", "lint", "test", "cli:test", "types"]
+description = "Check formatting, lint, types, Lua syntax, tests, and the site build"
+depends = ["fmt:check", "cli:fmt:check", "lint", "test", "cli:test", "types", "site:ci"]
 run = "luac -p amber.lua amber/*.lua tests/test.lua types/*.lua"
+
+[tasks."site:dev"]
+description = "Run the amber landing page on http://localhost:4321"
+dir = "site"
+run = "bun run dev"
+
+[tasks."site:build"]
+description = "Build the amber landing page into site/dist"
+dir = "site"
+run = "bun run build"
+
+[tasks."site:ci"]
+description = "Install the site dependencies from the lockfile and build it, as CI does"
+dir = "site"
+run = "bun install --frozen-lockfile && bun run build"
 
 [tasks.release]
 description = "Tegami release flow: bumps the version in amber.lua and tags it (no command opens the changelog prompt)"

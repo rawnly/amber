@@ -1,0 +1,48 @@
+name: Site
+
+# Publishes the landing page in site/ to GitHub Pages. Start it by hand until
+# the repository has Pages switched on (Settings → Pages → Source: GitHub
+# Actions); until then it fails and says so. Add the `push` trigger below once
+# the origin is decided, then set `site` in site/astro.config.mjs to it.
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+  #   paths: ["site/**", ".github/workflows/site.yml"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Build
+        working-directory: site
+        run: bun install --frozen-lockfile && bun run build
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

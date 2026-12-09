@@ -1,0 +1,27 @@
+---
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="not found — amber" description="This page is not here. The plugins still are.">
+  <section class="container-page pt-16 pb-24 md:pt-24">
+    <p class="font-mono text-xs text-amber">404</p>
+    <h1
+      class="text-hero mt-4 max-w-[680px] font-mono text-5xl font-bold md:text-6xl"
+    >
+      Nothing locked here
+    </h1>
+    <p class="prose-lede mt-6 max-w-[680px]">
+      This page does not exist, or it moved. Your plugins did not.
+    </p>
+    <div class="mt-10 flex flex-wrap gap-x-6 gap-y-3">
+      <a
+        class="font-mono text-sm text-amber underline decoration-amber/30 underline-offset-4 transition-[text-decoration-color] duration-300 ease-[var(--ease-fluid)] hover:decoration-amber"
+        href="/">Back home</a
+      >
+      <a
+        class="font-mono text-sm text-amber underline decoration-amber/30 underline-offset-4 transition-[text-decoration-color] duration-300 ease-[var(--ease-fluid)] hover:decoration-amber"
+        href="/docs">Read the docs</a
+      >
+    </div>
+  </section>
+</Page>
