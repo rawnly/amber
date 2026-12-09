@@ -1,5 +1,6 @@
 ---
 import Drop from "./Drop.astro";
+import { url } from "../lib/url";
 
 const repo = "https://github.com/rawnly/amber";
 ---
@@ -41,10 +42,10 @@ const repo = "https://github.com/rawnly/amber";
       <h2 class="font-mono text-xs text-muted">Docs</h2>
       <ul class="mt-3 space-y-2 font-mono text-sm text-muted">
         <li>
-          <a class="transition-[color] duration-300 ease-[var(--ease-fluid)] hover:text-fg" href="/docs/plugin-authoring">Write a plugin</a>
+          <a class="transition-[color] duration-300 ease-[var(--ease-fluid)] hover:text-fg" href={url("/docs/plugin-authoring")}>Write a plugin</a>
         </li>
         <li>
-          <a class="transition-[color] duration-300 ease-[var(--ease-fluid)] hover:text-fg" href="/docs/architecture">Architecture</a>
+          <a class="transition-[color] duration-300 ease-[var(--ease-fluid)] hover:text-fg" href={url("/docs/architecture")}>Architecture</a>
         </li>
         <li>
           <a class="transition-[color] duration-300 ease-[var(--ease-fluid)] hover:text-fg" href={`${repo}/blob/main/README.md`}>

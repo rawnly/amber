@@ -1,11 +1,12 @@
 ---
+import { url, withoutBase } from "../lib/url";
 const repo = "https://github.com/rawnly/amber";
-const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+const path = withoutBase(Astro.url.pathname);
 const links = [
-  { href: "/#install", label: "Install", wide: false },
-  { href: "/#commands", label: "Commands", wide: true },
-  { href: "/#faq", label: "FAQ", wide: true },
-  { href: "/docs", label: "Docs", wide: false },
+  { href: url("/#install"), label: "Install", wide: false },
+  { href: url("/#commands"), label: "Commands", wide: true },
+  { href: url("/#faq"), label: "FAQ", wide: true },
+  { href: url("/docs"), label: "Docs", wide: false },
 ];
 const linkClass =
   "rounded-full px-3 py-1 transition-[color,background-color] duration-300 ease-[var(--ease-fluid)] hover:bg-button hover:text-fg";
@@ -17,7 +18,7 @@ const linkClass =
     class="mx-auto flex w-max items-center gap-2 rounded-full bg-panel/70 p-2 ring-1 ring-line backdrop-blur-xl"
     aria-label="Primary"
   >
-    <a href="/" class="flex items-center" aria-label="amber, home" aria-current={path === "/" ? "page" : undefined}>
+    <a href={url("/")} class="flex items-center" aria-label="amber, home" aria-current={path === "/" ? "page" : undefined}>
       <span class="wordmark rounded-full px-3 py-1 text-sm">
         <span aria-hidden="true">◉</span> amber
       </span>
@@ -25,7 +26,7 @@ const linkClass =
     <div class="flex items-center font-mono text-xs text-muted">
       {
         links.map((link) => {
-          const current = link.href === "/docs" && path.startsWith("/docs");
+          const current = link.label === "Docs" && path.startsWith("/docs");
           return (
             <a
               class:list={[linkClass, link.wide && "max-sm:hidden", current && "bg-button text-fg"]}

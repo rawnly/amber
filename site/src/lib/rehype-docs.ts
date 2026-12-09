@@ -5,6 +5,8 @@ interface Options {
   published: string[];
   /** Where a link to a file the site does not publish should go. */
   repoBlob: string;
+  /** The deploy base, such as "/amber", put in front of /docs links. */
+  base?: string;
 }
 
 /**
@@ -13,7 +15,7 @@ interface Options {
  * On the site those would 404. A published doc becomes /docs/<name>; anything
  * else becomes a link into the repository.
  */
-export default function rehypeDocs({ published, repoBlob }: Options) {
+export default function rehypeDocs({ published, repoBlob, base = "" }: Options) {
   const docs = new Set(published);
 
   return (tree: any, file: any) => {
@@ -46,7 +48,7 @@ export default function rehypeDocs({ published, repoBlob }: Options) {
       const name = path.posix.basename(resolved, ".md");
       const hash = anchor ? `#${anchor}` : "";
 
-      if (resolved === `docs/${name}.md` && docs.has(name)) return `/docs/${name}${hash}`;
+      if (resolved === `docs/${name}.md` && docs.has(name)) return `${base}/docs/${name}${hash}`;
       return `${repoBlob}/${resolved}${hash}`;
     };
 

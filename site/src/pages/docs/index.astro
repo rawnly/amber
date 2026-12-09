@@ -2,6 +2,7 @@
 import { getCollection } from "astro:content";
 import Page from "../../layouts/Page.astro";
 import { docs as meta } from "../../lib/docs";
+import { url } from "../../lib/url";
 
 // Which of the published docs actually have a file, so a missing one is a
 // build failure here rather than a dead sidebar link.
@@ -35,7 +36,7 @@ const card = `group block rounded-lg bg-panel p-6 ring-1 ring-line transition-[b
       {
         meta.map((doc, index) => (
           <li data-reveal style={`transition-delay: ${index * 80}ms`}>
-            <a class={`${card} h-full`} href={`/docs/${doc.id}`}>
+            <a class={`${card} h-full`} href={url(`/docs/${doc.id}`)}>
               <span class={`font-mono text-base font-bold text-fg transition-[color] ${motion} group-hover:text-amber`}>
                 {doc.label}
               </span>
@@ -47,7 +48,7 @@ const card = `group block rounded-lg bg-panel p-6 ring-1 ring-line transition-[b
       {
         extra.map((entry) => (
           <li data-reveal>
-            <a class={`${card} h-full`} href={`/docs/${entry.id}`}>
+            <a class={`${card} h-full`} href={url(`/docs/${entry.id}`)}>
               <span class="font-mono text-base font-bold text-fg">{entry.id}</span>
             </a>
           </li>

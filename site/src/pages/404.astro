@@ -1,4 +1,5 @@
 ---
+import { url } from "../lib/url";
 import Page from "../layouts/Page.astro";
 ---
 
@@ -16,11 +17,11 @@ import Page from "../layouts/Page.astro";
     <div class="mt-10 flex flex-wrap gap-x-6 gap-y-3">
       <a
         class="font-mono text-sm text-amber underline decoration-amber/30 underline-offset-4 transition-[text-decoration-color] duration-300 ease-[var(--ease-fluid)] hover:decoration-amber"
-        href="/">Back home</a
+        href={url("/")}>Back home</a
       >
       <a
         class="font-mono text-sm text-amber underline decoration-amber/30 underline-offset-4 transition-[text-decoration-color] duration-300 ease-[var(--ease-fluid)] hover:decoration-amber"
-        href="/docs">Read the docs</a
+        href={url("/docs")}>Read the docs</a
       >
     </div>
   </section>

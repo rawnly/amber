@@ -2,6 +2,7 @@
 import { getCollection, render } from "astro:content";
 import Page from "../../layouts/Page.astro";
 import { docs as meta } from "../../lib/docs";
+import { url } from "../../lib/url";
 
 export async function getStaticPaths() {
   const entries = await getCollection("docs");
@@ -28,7 +29,7 @@ const motion = "duration-300 ease-[var(--ease-fluid)]";
 >
   <div class="container-page grid gap-12 py-12 lg:grid-cols-[13rem_1fr] lg:gap-16 lg:py-16">
     <aside class="lg:sticky lg:top-24 lg:self-start">
-      <a class={`px-3 font-mono text-xs text-muted transition-[color] ${motion} hover:text-fg`} href="/docs"
+      <a class={`px-3 font-mono text-xs text-muted transition-[color] ${motion} hover:text-fg`} href={url("/docs")}
         >Docs</a
       >
       <nav class="mt-3" aria-label="Docs">
@@ -43,7 +44,7 @@ const motion = "duration-300 ease-[var(--ease-fluid)]";
                       ? "bg-button text-fg ring-1 ring-line"
                       : "text-muted hover:bg-panel hover:text-fg",
                   ]}
-                  href={`/docs/${doc.id}`}
+                  href={url(`/docs/${doc.id}`)}
                   aria-current={doc.id === entry.id ? "page" : undefined}
                 >
                   {doc.label}
@@ -92,7 +93,7 @@ const motion = "duration-300 ease-[var(--ease-fluid)]";
           previous ? (
             <a
               class={`rounded-lg bg-panel px-6 py-4 ring-1 ring-line transition-[background-color,transform] ${motion} hover:bg-button active:scale-[0.98]`}
-              href={`/docs/${previous.id}`}
+              href={url(`/docs/${previous.id}`)}
             >
               <span class="block font-mono text-xs text-muted">Previous</span>
               <span class="mt-1 block font-mono text-sm text-fg">← {previous.label}</span>
@@ -105,7 +106,7 @@ const motion = "duration-300 ease-[var(--ease-fluid)]";
           next && (
             <a
               class={`rounded-lg bg-panel px-6 py-4 text-right ring-1 ring-line transition-[background-color,transform] ${motion} hover:bg-button active:scale-[0.98]`}
-              href={`/docs/${next.id}`}
+              href={url(`/docs/${next.id}`)}
             >
               <span class="block font-mono text-xs text-muted">Next</span>
               <span class="mt-1 block font-mono text-sm text-fg">{next.label} →</span>

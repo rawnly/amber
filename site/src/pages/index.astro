@@ -3,6 +3,7 @@ import Page from "../layouts/Page.astro";
 import Code from "../components/Code.astro";
 import InstallBox from "../components/InstallBox.astro";
 import "../styles/global.css";
+import { url } from "../lib/url";
 
 const repo = "https://github.com/rawnly/amber";
 
@@ -153,7 +154,7 @@ const linkClass =
   <section class="container-page pb-24">
     <figure data-reveal>
       <img
-        src="/img/plugin-window.webp"
+        src={url("/img/plugin-window.webp")}
         width="2400"
         height="1517"
         alt="The amber plugin window in a Rex floating pane: a toolbar of home, install, update, restore, build, check, clean, log, actions and help, then Installed (4) with each commit, branch and version marker."
@@ -368,7 +369,7 @@ const linkClass =
       <InstallBox class="mt-10" />
       <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
         <a class={linkClass} href={`${repo}#readme`}>Read the readme</a>
-        <a class={linkClass} href="/docs/plugin-authoring">Write a plugin</a>
+        <a class={linkClass} href={url("/docs/plugin-authoring")}>Write a plugin</a>
       </div>
     </div>
   </section>
