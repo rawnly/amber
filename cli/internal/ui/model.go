@@ -18,6 +18,7 @@ import (
 	"github.com/rawnly/amber/cli/internal/amber"
 	"github.com/rawnly/amber/cli/internal/engine"
 	"github.com/rawnly/amber/cli/internal/rex"
+	"github.com/rawnly/amber/cli/internal/status"
 )
 
 // Backend runs plugin operations; *engine.Engine implements it.
@@ -176,6 +177,15 @@ type model struct {
 
 	reloading bool
 	diags     []rex.Diagnostic
+
+	// batchOp and batchDone describe the jobs since the window was last idle,
+	// for the progress the terminal shows.
+	batchOp   Op
+	batchDone int
+	// outcome is what the last batch, reload, or clean left behind.
+	outcome *status.Report
+	// reported is the last program status sequence sent to the terminal.
+	reported string
 }
 
 func newModel(opts Options) *model {
@@ -194,6 +204,8 @@ func newModel(opts Options) *model {
 		spin:            spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(styleAccent)),
 		width:           80,
 		height:          24,
+		// Nothing is reported until there is something to say.
+		reported: status.Report{State: status.Idle}.Sequence(),
 	}
 }
 
@@ -242,6 +254,7 @@ func (m *model) enqueue(op Op, names ...string) tea.Cmd {
 	if m.session == nil {
 		return nil
 	}
+	m.outcome = nil
 	if op == OpClean {
 		return m.openClean()
 	}
@@ -252,6 +265,9 @@ func (m *model) enqueue(op Op, names ...string) tea.Cmd {
 				targets = append(targets, r.p.Name)
 			}
 		}
+	}
+	if !m.busy() {
+		m.batchOp, m.batchDone = op, 0
 	}
 	added := 0
 	for _, name := range targets {
@@ -386,7 +402,17 @@ func (m *model) setStatus(text string, isErr bool) {
 	m.status, m.statusErr = text, isErr
 }
 
+// Update handles msg, then tells the terminal if what Amber is doing changed.
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	_, cmd := m.update(msg)
+	if seq := m.programStatus().Sequence(); seq != m.reported {
+		m.reported = seq
+		cmd = tea.Batch(cmd, tea.Raw(seq))
+	}
+	return m, cmd
+}
+
+func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -466,6 +492,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case jobDoneMsg:
 		m.running--
+		m.batchDone++
 		r := m.byName[msg.job.name]
 		r.task = nil
 		if msg.err != nil {
@@ -488,6 +515,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds := []tea.Cmd{m.loadState(r), m.startJobs()}
 		if !m.busy() {
 			m.setStatus(m.summary(msg.job.op), m.failures() > 0)
+			m.setOutcome(m.failures() == 0, m.status)
 			cmds = append(cmds, m.maybeReload())
 		}
 		return m, tea.Batch(cmds...)
@@ -497,6 +525,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.diags = msg.diags
 		if msg.err != nil {
 			m.setStatus("Rex reload failed: "+msg.err.Error(), true)
+			m.setOutcome(false, m.status)
 		} else {
 			if msg.info != nil {
 				for _, p := range msg.info.Plugins {
@@ -514,6 +543,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				text += fmt.Sprintf(" with %d problem(s); press L to read them", n)
 			}
 			m.setStatus(text, len(msg.diags) > 0 || m.failures() > 0)
+			m.setOutcome(!m.statusErr, text)
 		}
 		return m, nil
 
@@ -526,9 +556,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.cleaning = false
 		if msg.err != nil {
 			m.cleanErr = msg.err
+			m.setOutcome(false, "Clean failed: "+msg.err.Error())
 			return m, nil
 		}
 		m.setStatus(fmt.Sprintf("Removed %d item(s)", len(m.cleanItems)), false)
+		m.setOutcome(true, m.status)
 		m.cleanItems = nil
 		m.view = viewHome
 		var cmds []tea.Cmd

@@ -151,6 +151,8 @@ amber doctor                   # check that everything is wired up
 
 On a terminal, `install`, `update`, `restore`, `build`, and `outdated` open the plugin window and start right away. Piped, or with `--plain`, they print one line per plugin and exit nonzero if any plugin failed. After anything changes, Amber reloads the Rex config. Reloading only works over the local socket, so run `amber` on the Rex server machine.
 
+On a terminal, Amber also reports what it is doing with the [Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status) (OSC 7501): working with progress, waiting for the clean confirmation, then done or failed with a one-line summary. Rex shows this on the tab and in the session picker while you are elsewhere. Piped output gets no status sequences.
+
 Unversioned plugins update with `git pull --ff-only`. Versioned ones fetch tags and check out detached.
 
 ### Plugin window

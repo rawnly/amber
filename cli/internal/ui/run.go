@@ -5,14 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"runtime"
 	"sync"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/term"
 
 	"github.com/rawnly/amber/cli/internal/amber"
 	"github.com/rawnly/amber/cli/internal/engine"
+	"github.com/rawnly/amber/cli/internal/status"
 )
 
 // ErrFailed reports that at least one plugin operation failed; details were
@@ -28,6 +31,10 @@ func Run(opts Options) error {
 		return err
 	}
 	fm := final.(*model)
+	if fm.interrupted() {
+		// Cancelled by the user: the protocol asks for idle, not a stale "working".
+		status.Write(os.Stdout, status.Report{State: status.Idle})
+	}
 	if fm.connErr != nil {
 		return fm.connErr
 	}
@@ -90,6 +97,9 @@ func RunPlain(ctx context.Context, w io.Writer, s *Session, op Op, target string
 		changed bool
 		sem     = make(chan struct{}, parallel)
 	)
+	report := terminalReporter(w)
+	finished := 0
+	report(status.Report{State: status.Working, Progress: 0, Msg: fmt.Sprintf("%s plugins (0/%d)", opVerb[op], len(plugins))})
 	nameWidth := 0
 	for _, p := range plugins {
 		nameWidth = max(nameWidth, len(p.Name))
@@ -122,6 +132,12 @@ func RunPlain(ctx context.Context, w io.Writer, s *Session, op Op, target string
 			}
 			mu.Lock()
 			lipgloss.Fprintf(w, "%s  %s\n", styleName.Render(fmt.Sprintf("%-*s", nameWidth, p.Name)), line)
+			finished++
+			report(status.Report{
+				State:    status.Working,
+				Progress: finished * 100 / len(plugins),
+				Msg:      fmt.Sprintf("%s plugins (%d/%d)", opVerb[op], finished, len(plugins)),
+			})
 			mu.Unlock()
 		}(p)
 	}
@@ -139,10 +155,27 @@ func RunPlain(ctx context.Context, w io.Writer, s *Session, op Op, target string
 			}
 		}
 	}
+	switch {
+	case ctx.Err() != nil:
+		report(status.Report{State: status.Idle})
+	case failed > 0:
+		report(status.Report{State: status.Error, Msg: fmt.Sprintf("amber %s: %d failed", op, failed)})
+	default:
+		report(status.Report{State: status.Done, Msg: fmt.Sprintf("amber %s: %d plugin(s) done", op, len(plugins))})
+	}
 	if failed > 0 {
 		return ErrFailed
 	}
 	return nil
+}
+
+// terminalReporter sends program status reports to w when it is a terminal,
+// and drops them when output goes to a pipe or a log.
+func terminalReporter(w io.Writer) func(status.Report) {
+	if f, ok := w.(*os.File); ok && term.IsTerminal(f.Fd()) {
+		return func(r status.Report) { status.Write(w, r) }
+	}
+	return func(status.Report) {}
 }
 
 func selectPlugins(ctx context.Context, s *Session, op Op, target string, parallel int) ([]*amber.Plugin, error) {

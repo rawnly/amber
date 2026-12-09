@@ -2,9 +2,11 @@ package ui
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -511,5 +513,82 @@ func TestCursorStaysVisibleInAOneLineBody(t *testing.T) {
 	}
 	if !seen {
 		t.Fatalf("no cursor row on screen:\n%s", out)
+	}
+}
+
+// reports drives msg like drive, and returns the program status sequences
+// the window sent to the terminal, decoded to "state msg".
+func reports(t *testing.T, m *model, msg tea.Msg) []string {
+	t.Helper()
+	var out []string
+	queue := []tea.Msg{msg}
+	for steps := 0; len(queue) > 0; steps++ {
+		if steps > 500 {
+			t.Fatal("model did not settle")
+		}
+		next := queue[0]
+		queue = queue[1:]
+		if raw, ok := next.(tea.RawMsg); ok {
+			out = append(out, decodeReport(t, fmt.Sprint(raw.Msg)))
+			continue
+		}
+		_, cmd := m.Update(next)
+		queue = append(queue, runCmd(m, cmd)...)
+	}
+	return out
+}
+
+func decodeReport(t *testing.T, seq string) string {
+	t.Helper()
+	body, ok := strings.CutPrefix(seq, "\x1b]7501;")
+	if !ok {
+		t.Fatalf("not a program status report: %q", seq)
+	}
+	state, msg := "", ""
+	for _, pair := range strings.Split(strings.TrimSuffix(body, "\x1b\\"), ":") {
+		k, v, _ := strings.Cut(pair, "=")
+		switch k {
+		case "state":
+			state = v
+		case "msg":
+			b, err := base64.StdEncoding.DecodeString(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			msg = string(b)
+		}
+	}
+	return strings.TrimSpace(state + " " + msg)
+}
+
+func TestProgramStatusFollowsABatch(t *testing.T) {
+	b := &fakeBackend{fail: map[string]bool{"rawnly/sex": true}}
+	m := newTestModel(b, OpUpdate)
+	got := reports(t, m, connectedMsg{s: testSession(b)})
+	for len(m.events) > 0 {
+		got = append(got, reports(t, m, <-m.events)...)
+	}
+	if len(got) == 0 || got[0] != "working Updating plugins (0/2)" {
+		t.Fatalf("first report = %q", got)
+	}
+	if last := got[len(got)-1]; last != "error Done: 1 failed, 1 updated · reloaded Rex config" {
+		t.Fatalf("last report = %q (all: %q)", last, got)
+	}
+	if !slices.Contains(got, "working Reloading Rex config") {
+		t.Errorf("no reload report in %q", got)
+	}
+}
+
+func TestProgramStatusAsksBeforeCleaning(t *testing.T) {
+	m := newTestModel(&fakeBackend{}, OpNone)
+	if got := reports(t, m, connectedMsg{s: testSession(&fakeBackend{})}); len(got) != 0 {
+		t.Fatalf("an idle window reported %q", got)
+	}
+	m.view, m.cleanItems = viewClean, []engine.CleanItem{{Kind: engine.CleanOrphan, Path: "/plugins/x"}}
+	if got := reports(t, m, tea.KeyPressMsg{Code: 'j'}); !slices.Equal(got, []string{"blocked Remove 1 item(s)?"}) {
+		t.Fatalf("reports = %q", got)
+	}
+	if got := reports(t, m, tea.KeyPressMsg{Code: tea.KeyEscape}); !slices.Equal(got, []string{"idle"}) {
+		t.Fatalf("leaving the confirmation reported %q", got)
 	}
 }
