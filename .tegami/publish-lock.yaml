@@ -1,0 +1,9 @@
+core:changelogs:
+  - content: "---\npackages:\n  lua:amber:\n    type: patch\n---\n\n## Added support for terminal status  protocol OSC 7501\n"
+    filename: 2026-12-14-mxn2tmy1.md
+    v: 0.0.0
+core:packages:
+  - changelogIds:
+      - 2026-12-14-mxn2tmy1.md
+    id: lua:amber
+    updated: true
