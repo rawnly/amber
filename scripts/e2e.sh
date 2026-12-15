@@ -236,28 +236,55 @@ done
 expect "alice/hello" "$screen"
 expect "bob/tools" "$screen"
 
-step "the actions view lists what plugins and action files registered"
+step "the actions view lists amber's, plugins', and action files' actions"
 rex send -s e2e -b "$block" A
 i=0
 while :; do
   screen=$(rex capture -s e2e -b "$block" 2>&1 || true)
   case $screen in
-  *"Actions: 3"*) break ;;
+  *"Actions: 10"*) break ;;
   esac
   i=$((i + 1))
   [ "$i" -le 50 ] || fail "the actions view did not render; the pane shows:
 $screen"
   sleep 0.2
 done
+expect "Amber: 1" "$screen"
 expect "Plugins: 2" "$screen"
 expect "Files: 1" "$screen"
+expect "Amber: Open" "$screen"
 expect "hello ping" "$screen"
 expect "hello_ping" "$screen"
 expect "tools ping" "$screen"
+# The action file is below the fold now that amber lists its own actions.
+rex send -s e2e -b "$block" G
+i=0
+while :; do
+  screen=$(rex capture -s e2e -b "$block" 2>&1 || true)
+  case $screen in
+  *"Note One"*) break ;;
+  esac
+  i=$((i + 1))
+  [ "$i" -le 50 ] || fail "the action file group did not scroll into view; the pane shows:
+$screen"
+  sleep 0.2
+done
 expect "Note One" "$screen"
 expect "note_one" "$screen"
-expect "A note from an action file." "$screen"
 expect "notes.lua" "$screen"
+printf '\004' | rex send -s e2e -b "$block"
+i=0
+while :; do
+  screen=$(rex capture -s e2e -b "$block" 2>&1 || true)
+  case $screen in
+  *"A note from an action file."*) break ;;
+  esac
+  i=$((i + 1))
+  [ "$i" -le 50 ] || fail "the action file description did not scroll into view; the pane shows:
+$screen"
+  sleep 0.2
+done
+expect "A note from an action file." "$screen"
 rex send -s e2e -b "$block" q
 
 rex send -s e2e -b "$block" q

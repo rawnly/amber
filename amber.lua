@@ -181,9 +181,10 @@ function M.setup(config)
   end
   -- Data operations the amber command calls through the single `amber` action.
   local ops = {}
-  -- Actions registered by plugins (during setup) and by action files, in that
-  -- order, reported by the info operation so the window can list them.
-  local action_rows = {}
+  -- Amber's own actions, then the actions registered by plugins (during setup),
+  -- then the ones from action files, reported by the info operation so the
+  -- window can list them.
+  local own_rows, action_rows = {}, {}
   local function cli_action(action, title, subcommand, optional)
     rex.action({
       name = action,
@@ -248,13 +249,22 @@ function M.setup(config)
       end,
     })
   end
-  cli_action("amber", "Amber: Open", "", false)
-  cli_action("amber_install", "Amber: Install Plugins", "install", true)
-  cli_action("amber_update", "Amber: Update Plugins", "update", true)
-  cli_action("amber_restore", "Amber: Restore Lockfile Commits", "restore", true)
-  cli_action("amber_build", "Amber: Build Plugins", "build", true)
-  cli_action("amber_outdated", "Amber: Check for Updates", "outdated", false)
-  cli_action("amber_clean", "Amber: Clean", "clean", false)
+  local own_err
+  own_rows, own_err = capture(function()
+    cli_action("amber", "Amber: Open", "", false)
+    cli_action("amber_install", "Amber: Install Plugins", "install", true)
+    cli_action("amber_update", "Amber: Update Plugins", "update", true)
+    cli_action("amber_restore", "Amber: Restore Lockfile Commits", "restore", true)
+    cli_action("amber_build", "Amber: Build Plugins", "build", true)
+    cli_action("amber_outdated", "Amber: Check for Updates", "outdated", false)
+    cli_action("amber_clean", "Amber: Clean", "clean", false)
+  end)
+  if own_err then
+    error(own_err, 0)
+  end
+  for _, row in ipairs(own_rows) do
+    row.kind, row.source = "amber", "amber"
+  end
   ops.build = function(_, args)
     if type(args.plugin) ~= "string" then
       error("build requires a plugin", 0)
@@ -284,6 +294,9 @@ function M.setup(config)
       plugins = {},
       actions = {},
     }
+    for _, row in ipairs(own_rows) do
+      info.actions[#info.actions + 1] = row
+    end
     for _, plugin in ipairs(plugins) do
       local row = {
         name = plugin.name,

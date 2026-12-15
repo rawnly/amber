@@ -14,6 +14,7 @@ func TestDecodeInfo(t *testing.T) {
 			{"name": "a/c", "dir": "/c", "main": "c", "enabled": false, "local_path": true, "build": {}}
 		],
 		"actions": [
+			{"name": "amber", "title": "Amber: Open", "args": "op?, plugin?", "kind": "amber", "source": "amber"},
 			{"name": "focus", "title": "Focus Pane", "description": "Focus a pane.", "category": "Splits",
 			 "keywords": "pane", "args": "direction, key?", "kind": "plugin", "source": "a/b"},
 			{"name": "pick", "kind": "file", "source": "/cfg/actions/pick.lua"}
@@ -35,14 +36,17 @@ func TestDecodeInfo(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 
-	if len(info.Actions) != 2 {
+	if len(info.Actions) != 3 {
 		t.Fatalf("actions = %+v", info.Actions)
 	}
-	focus := info.Actions[0]
+	if own := info.Actions[0]; own.Kind != ActionFromAmber || own.Source != "amber" || own.Args != "op?, plugin?" {
+		t.Fatalf("amber action = %+v", own)
+	}
+	focus := info.Actions[1]
 	if focus.Kind != ActionFromPlugin || focus.Source != "a/b" || focus.Args != "direction, key?" || focus.Description != "Focus a pane." {
 		t.Fatalf("plugin action = %+v", focus)
 	}
-	if pick := info.Actions[1]; pick.Kind != ActionFromFile || pick.Title != "" || pick.Description != "" {
+	if pick := info.Actions[2]; pick.Kind != ActionFromFile || pick.Title != "" || pick.Description != "" {
 		t.Fatalf("file action = %+v", pick)
 	}
 

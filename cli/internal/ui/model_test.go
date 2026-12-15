@@ -169,6 +169,7 @@ func TestActionsViewListsPluginsAndFiles(t *testing.T) {
 	b := &fakeBackend{}
 	s := testSession(b)
 	s.Info.Actions = []amber.ActionInfo{
+		{Name: "amber_install", Title: "Amber: Install Plugins", Args: "plugin?", Kind: amber.ActionFromAmber, Source: "amber"},
 		{Name: "smart_splits_focus", Title: "Smart Splits: Focus Pane", Description: "Focus the pane in a direction.",
 			Args: "direction, key?", Kind: amber.ActionFromPlugin, Source: "rawnly/smart-splits-backend-rex"},
 		{Name: "popup", Title: "Toggle Popup", Kind: amber.ActionFromFile, Source: "/cfg/actions/popup.lua"},
@@ -181,7 +182,8 @@ func TestActionsViewListsPluginsAndFiles(t *testing.T) {
 	}
 	out := ansi.Strip(m.render())
 	for _, want := range []string{
-		"Actions (A)", "Actions: 2", "Plugins: 1", "Files: 1",
+		"Actions (A)", "Actions: 3", "Amber: 1", "Plugins: 1", "Files: 1",
+		"amber (1)", "Amber: Install Plugins", "amber_install",
 		"rawnly/smart-splits-backend-rex", "Smart Splits: Focus Pane", "smart_splits_focus",
 		"direction, key?", "Focus the pane in a direction.",
 		"from /cfg/actions/popup.lua", "Toggle Popup",
@@ -327,7 +329,7 @@ func TestActionsViewSaysWhenThereAreNone(t *testing.T) {
 	m := newTestModel(&fakeBackend{}, OpNone)
 	drive(t, m, connectedMsg{s: testSession(&fakeBackend{})})
 	drive(t, m, tea.KeyPressMsg{Code: 'A', Text: "A"})
-	if out := ansi.Strip(m.render()); !strings.Contains(out, "No plugin or action file registered an action.") {
+	if out := ansi.Strip(m.render()); !strings.Contains(out, "No actions were registered.") {
 		t.Fatalf("empty actions view: %s", out)
 	}
 }
