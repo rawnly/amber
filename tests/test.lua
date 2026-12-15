@@ -788,7 +788,7 @@ test("imports plugin specs and actions from directories", function(amber, action
   assert(text:match("import " .. root:gsub("%p", "%%%0") .. "/nope: "), text)
 end)
 
-test("reports the actions plugins and action files register", function(amber, actions)
+test("reports amber's, plugins', and action files' actions", function(amber, actions)
   amber.setup({
     root = root,
     plugins = { "frank/actioned", "alice/example" },
@@ -800,8 +800,25 @@ test("reports the actions plugins and action files register", function(amber, ac
     by_name[row.name] = row
   end
 
-  -- Plugin actions come first, tagged with the plugin that registered them.
-  assert(rows[1].name == "frank_one" and rows[2].name == "frank_two", "order")
+  -- Amber's own actions come first, tagged as amber's.
+  local own_names = {
+    "amber",
+    "amber_install",
+    "amber_update",
+    "amber_restore",
+    "amber_build",
+    "amber_outdated",
+    "amber_clean",
+  }
+  for i, name in ipairs(own_names) do
+    assert(rows[i].name == name, "order: row " .. i .. " is " .. tostring(rows[i].name))
+    assert(rows[i].kind == "amber" and rows[i].source == "amber")
+  end
+  assert(by_name.amber.title == "Amber: Open" and by_name.amber.args == "op?, plugin?")
+  assert(by_name.amber_install.args == "plugin?" and by_name.amber_clean.args == nil)
+
+  -- Plugin actions follow, tagged with the plugin that registered them.
+  assert(rows[8].name == "frank_one" and rows[9].name == "frank_two", "order")
   local one = by_name.frank_one
   assert(one.kind == "plugin" and one.source == "frank/actioned")
   assert(one.title == "Frank: One" and one.description == "Does the first thing.")
@@ -822,9 +839,6 @@ test("reports the actions plugins and action files register", function(amber, ac
 
   -- A file that registers and then raises keeps its action: Rex keeps it too.
   assert(by_name.pre_error and by_name.pre_error.kind == "file", "pre_error missing")
-
-  -- Amber's own actions are the window, not something to list.
-  assert(by_name.amber == nil and by_name.amber_install == nil)
 end)
 
 test("lists no actions for a plugin whose setup fails", function(amber, actions)

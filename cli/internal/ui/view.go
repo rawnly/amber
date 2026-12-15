@@ -486,9 +486,9 @@ func (m *model) renderDetails(r *row, w int) []string {
 	return append(lines, "")
 }
 
-// actionGroup is the actions registered from one source: a plugin's setup, or
-// one action file. Groups follow the order the sources first appear in, which
-// is plugins first, then action files.
+// actionGroup is the actions registered from one source: Amber itself, a
+// plugin's setup, or one action file. Groups follow the order the sources
+// first appear in, which is Amber first, then plugins, then action files.
 type actionGroup struct {
 	kind   string
 	source string
@@ -546,11 +546,14 @@ func actionLine(a amber.ActionInfo) string {
 func (m *model) renderActions(w int) ([]string, int) {
 	groups := m.actionGroups()
 	actions := m.session.Info.Actions
-	plugins, files := map[string]bool{}, map[string]bool{}
+	own, plugins, files := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, a := range actions {
-		if a.Kind == amber.ActionFromFile {
+		switch a.Kind {
+		case amber.ActionFromAmber:
+			own[a.Source] = true
+		case amber.ActionFromFile:
 			files[a.Source] = true
-		} else {
+		default:
 			plugins[a.Source] = true
 		}
 	}
@@ -558,6 +561,9 @@ func (m *model) renderActions(w int) ([]string, int) {
 		return styleCount.Render(label+": ") + styleName.Render(fmt.Sprint(n))
 	}
 	parts := []string{count("Actions", len(actions))}
+	if len(own) > 0 {
+		parts = append(parts, count("Amber", len(own)))
+	}
 	if len(plugins) > 0 {
 		parts = append(parts, count("Plugins", len(plugins)))
 	}
@@ -567,7 +573,7 @@ func (m *model) renderActions(w int) ([]string, int) {
 	lines := []string{"  " + strings.Join(parts, styleFaint.Render("  ·  "))}
 	if len(groups) == 0 {
 		return append(lines, "",
-			"  "+styleDim.Render("No plugin or action file registered an action."),
+			"  "+styleDim.Render("No actions were registered."),
 			"  "+styleDim.Render("Plugins register them in setup with rex.action{ name = …, title = …, description = … }."),
 			"  "+styleDim.Render("Action files come from amber.setup{ actions = { { import = \"actions\" } } }."),
 		), -1
@@ -656,7 +662,7 @@ func (m *model) renderHelp() []string {
 		entry("j k ↓ ↑", "move"),
 		entry("g G", "first, last"),
 		entry("L", "log of Git, build, and Rex reload output"),
-		entry("A", "actions from plugins and action files; enter expands"),
+		entry("A", "actions from amber, plugins, and action files; enter expands"),
 		entry("ctrl+d ctrl+u", "page down, page up"),
 		entry("esc", "back"),
 		entry("q", "quit (twice while plugins run, which cancels them)"),

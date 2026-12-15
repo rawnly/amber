@@ -8,8 +8,8 @@
 ---@field category? string
 ---@field keywords? string
 ---@field args? string Argument signature, such as "plugin?"
----@field kind? string "file" or "plugin"
----@field source? string Action file path, or plugin name
+---@field kind? string "amber", "file", or "plugin"
+---@field source? string Action file path, plugin name, or "amber"
 
 local M = {}
 

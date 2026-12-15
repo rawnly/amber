@@ -30,13 +30,14 @@ type Info struct {
 	StateRoot string       `json:"state_root"` // parent of per-plugin data dirs; may be empty
 	Prefix    string       `json:"prefix"`     // install prefix shared by builds; binaries go in <prefix>/bin
 	Plugins   []Plugin     `json:"plugins"`    // declaration order
-	Actions   []ActionInfo `json:"actions"`    // plugins first, then action files
+	Actions   []ActionInfo `json:"actions"`    // Amber's own, then plugins, then action files
 	// LockError is set when the Lua side could not read the lockfile.
 	LockError string `json:"lock_error,omitempty"`
 }
 
 // Where an action came from.
 const (
+	ActionFromAmber  = "amber"  // an action Amber registers itself
 	ActionFromFile   = "file"   // a file under the configured action imports
 	ActionFromPlugin = "plugin" // a plugin's setup function
 )
@@ -50,8 +51,8 @@ type ActionInfo struct {
 	Category    string `json:"category,omitempty"`
 	Keywords    string `json:"keywords,omitempty"`
 	Args        string `json:"args,omitempty"` // signature, such as "plugin?"
-	Kind        string `json:"kind"`           // ActionFromFile or ActionFromPlugin
-	Source      string `json:"source"`         // action file path, or plugin name
+	Kind        string `json:"kind"`           // ActionFromAmber, ActionFromFile, or ActionFromPlugin
+	Source      string `json:"source"`         // action file path, plugin name, or "amber"
 }
 
 // Plugin is one normalized plugin spec, as amber/spec.lua produces it.
