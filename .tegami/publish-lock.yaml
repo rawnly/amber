@@ -1,9 +1,9 @@
 core:changelogs:
-  - content: "---\npackages:\n  lua:amber:\n    type: patch\n---\n\n## Added support for terminal status  protocol OSC 7501\n"
-    filename: 2026-12-14-mxn2tmy1.md
+  - content: "---\npackages:\n  lua:amber:\n    type: patch\n---\n\n## Expose Amber's own actions in the actions view\n\nThe actions view now lists Amber's own actions first, under an Amber group, before plugin and action-file actions.\n\n## Automatic update checks and notifications\n\nOpening the plugin window checks installed plugins and the latest Amber release in the background when `auto_update` is on (default). Outdated plugins appear under Updates available, a newer Amber release shows a banner with its update command, and nothing is installed or moved. With `native_notifications = { enabled = true }`, one OSC 9 notification is sent when the check finds updates.\n\n## Documentation\n\nREADME and docs were reorganized into configuration, using Amber, troubleshooting, and architecture pages, with examples for scaling plugin and action configs across imported files.\n"
+    filename: 2026-12-15-11d6f163.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-12-14-mxn2tmy1.md
+      - 2026-12-15-11d6f163.md
     id: lua:amber
     updated: true
