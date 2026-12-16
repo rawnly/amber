@@ -27,9 +27,14 @@
 ---@field commit string Locked commit being built; the checkout is verified to match it.
 ---@field exec fun(argv: string[], opts?: RexExecOptions): RexExecResult?, string? Runs a command in module_dir within the remaining action budget; opts.env extends the AMBER_* build variables.
 
+---@class AmberNativeNotifications
+---@field enabled? boolean Defaults to false. Sends a native terminal notification (OSC 9) when opening the window checks for updates and finds some.
+
 ---@class AmberConfig
 ---@field root? string Absolute directory for managed checkouts; a leading `~/` expands to $HOME.
 ---@field install? "manual" Installation is always manual.
+---@field auto_update? boolean Defaults to true. When the window opens, check plugins and Amber for updates in the background. Never changes anything.
+---@field native_notifications? AmberNativeNotifications Send a native terminal notification when the automatic update check finds updates.
 ---@field lockfile? string Absolute lockfile path (a leading `~/` expands to $HOME); defaults to amber-lock.json in the Rex config directory.
 ---@field cli? string Absolute path to the Amber CLI (a leading `~/` expands to $HOME); defaults to <Amber directory>/bin/amber.
 ---@field plugins? (string|AmberPluginSpec|AmberImport)[] Plugins in load order.

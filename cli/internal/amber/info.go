@@ -23,14 +23,18 @@ func BuildArgs(plugin string) map[string]any {
 
 // Info is the result of the info operation.
 type Info struct {
-	Version   string       `json:"version"`    // Lua library version
-	Dir       string       `json:"dir"`        // Lua library directory (where amber.lua lives)
-	Root      string       `json:"root"`       // managed plugin root
-	Lockfile  string       `json:"lockfile"`   // absolute lockfile path
-	StateRoot string       `json:"state_root"` // parent of per-plugin data dirs; may be empty
-	Prefix    string       `json:"prefix"`     // install prefix shared by builds; binaries go in <prefix>/bin
-	Plugins   []Plugin     `json:"plugins"`    // declaration order
-	Actions   []ActionInfo `json:"actions"`    // Amber's own, then plugins, then action files
+	Version   string `json:"version"`    // Lua library version
+	Dir       string `json:"dir"`        // Lua library directory (where amber.lua lives)
+	Root      string `json:"root"`       // managed plugin root
+	Lockfile  string `json:"lockfile"`   // absolute lockfile path
+	StateRoot string `json:"state_root"` // parent of per-plugin data dirs; may be empty
+	Prefix    string `json:"prefix"`     // install prefix shared by builds; binaries go in <prefix>/bin
+	// AutoUpdate checks plugins and Amber for updates when the window opens.
+	AutoUpdate bool `json:"auto_update"`
+	// NativeNotifications sends a terminal notification when that check finds updates.
+	NativeNotifications bool         `json:"native_notifications"`
+	Plugins             []Plugin     `json:"plugins"` // declaration order
+	Actions             []ActionInfo `json:"actions"` // Amber's own, then plugins, then action files
 	// LockError is set when the Lua side could not read the lockfile.
 	LockError string `json:"lock_error,omitempty"`
 }

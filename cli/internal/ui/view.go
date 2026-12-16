@@ -257,6 +257,13 @@ func (m *model) renderHome(w int) ([]string, int) {
 	if root := m.session.Info.Root; root != "" {
 		lines = append(lines, truncate("  "+styleFaint.Render(root), w-1))
 	}
+	if m.release != nil {
+		line := "  " + styleWarn.Render(iconOutdated+" Amber "+m.release.Tag+" available")
+		if m.release.Command != "" {
+			line += styleDim.Render(" · run " + m.release.Command)
+		}
+		lines = append(lines, truncate(line, w-1))
+	}
 	if len(m.rows) == 0 {
 		return append(lines, "", "  "+styleDim.Render("No plugins declared. Add them to amber.setup{ plugins = { … } } in your Rex config.")), -1
 	}
@@ -609,6 +616,9 @@ func (m *model) renderActions(w int) ([]string, int) {
 
 func (m *model) renderLog(w int) []string {
 	var lines []string
+	if m.releaseErr != nil {
+		lines = append(lines, "  "+styleWarn.Render("amber update check failed: "+m.releaseErr.Error()))
+	}
 	for _, d := range m.diags {
 		style := styleWarn
 		if d.Severity == "error" {

@@ -34,6 +34,29 @@ function M.setup(config)
     rex.log("error", "amber: automatic installation is not supported; use amber_install")
     return
   end
+  if config.auto_update ~= nil and type(config.auto_update) ~= "boolean" then
+    rex.log("error", "amber: auto_update must be a boolean")
+    return
+  end
+  local auto_update = config.auto_update ~= false
+  local notifications = config.native_notifications
+  if notifications ~= nil then
+    if type(notifications) ~= "table" then
+      rex.log("error", "amber: native_notifications must be a table, such as { enabled = true }")
+      return
+    end
+    for key in pairs(notifications) do
+      if key ~= "enabled" then
+        rex.log("error", "amber: unknown native_notifications option: " .. tostring(key))
+        return
+      end
+    end
+    if notifications.enabled ~= nil and type(notifications.enabled) ~= "boolean" then
+      rex.log("error", "amber: native_notifications.enabled must be a boolean")
+      return
+    end
+  end
+  local native_notifications = notifications ~= nil and notifications.enabled == true
 
   local config_home = util.env_path("XDG_CONFIG_HOME") or (home and home .. "/.config")
   local config_path = os.getenv("REX_CONFIG")
@@ -291,6 +314,8 @@ function M.setup(config)
       lockfile = lockfile,
       state_root = state_root,
       prefix = prefix,
+      auto_update = auto_update,
+      native_notifications = native_notifications,
       plugins = {},
       actions = {},
     }

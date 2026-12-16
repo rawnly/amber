@@ -679,6 +679,35 @@ test("rejects expired build budgets", function()
   assert(not ok and err:match("time budget exhausted"))
 end)
 
+test("reports auto_update and native_notifications options", function(amber, actions)
+  amber.setup({ root = root, plugins = {} })
+  local info = actions.amber.run({}, { op = "info" })
+  assert(info.auto_update == true and info.native_notifications == false)
+  amber.setup({
+    root = root,
+    auto_update = false,
+    native_notifications = { enabled = true },
+    plugins = {},
+  })
+  info = actions.amber.run({}, { op = "info" })
+  assert(info.auto_update == false and info.native_notifications == true)
+end)
+
+test("rejects malformed auto_update and native_notifications", function(amber, actions, logs)
+  local start = #logs
+  amber.setup({ root = root, auto_update = "yes", plugins = {} })
+  assert(#logs == start + 1 and logs[#logs][2]:match("auto_update must be a boolean"))
+  amber.setup({ root = root, native_notifications = true, plugins = {} })
+  assert(#logs == start + 2 and logs[#logs][2]:match("native_notifications must be a table"))
+  amber.setup({ root = root, native_notifications = { sound = true }, plugins = {} })
+  assert(#logs == start + 3 and logs[#logs][2]:match("unknown native_notifications option: sound"))
+  amber.setup({ root = root, native_notifications = { enabled = "yes" }, plugins = {} })
+  assert(
+    #logs == start + 4 and logs[#logs][2]:match("native_notifications%.enabled must be a boolean")
+  )
+  assert(actions.amber == nil)
+end)
+
 test("amber_info reports every plugin in order", function(amber, actions)
   amber.setup({
     root = root,

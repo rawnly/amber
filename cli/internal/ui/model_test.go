@@ -414,6 +414,116 @@ func focus(t *testing.T, m *model, name string) {
 	t.Fatalf("%s is not in the list", name)
 }
 
+// driveCollect is drive, but returns the raw terminal strings written while
+// the model settles.
+func driveCollect(m *model, msg tea.Msg) []string {
+	var raw []string
+	queue := []tea.Msg{msg}
+	for steps := 0; len(queue) > 0 && steps < 500; steps++ {
+		next := queue[0]
+		queue = queue[1:]
+		_, cmd := m.Update(next)
+		for _, out := range runCmd(m, cmd) {
+			if r, ok := out.(tea.RawMsg); ok {
+				if s, ok := r.Msg.(string); ok {
+					raw = append(raw, s)
+				}
+				continue
+			}
+			queue = append(queue, out)
+		}
+	}
+	return raw
+}
+
+func TestAutoUpdateChecksOnOpenAndNotifies(t *testing.T) {
+	b := &outdatedBackend{}
+	m := newModel(Options{Connect: func(context.Context) (*Session, error) { return nil, nil }, Op: OpNone, Version: "v0.2.0"})
+	m.width, m.height = 110, 40
+	s := testSession(&b.fakeBackend)
+	s.Backend = b
+	s.Info.AutoUpdate = true
+	s.Info.NativeNotifications = true
+	s.CheckRelease = func(context.Context) (Release, error) {
+		return Release{Tag: "v0.3.0", Command: "amber self-update"}, nil
+	}
+	raw := driveCollect(m, connectedMsg{s: s})
+	for len(m.events) > 0 {
+		raw = append(raw, driveCollect(m, <-m.events)...)
+	}
+	if m.busy() {
+		t.Fatal("the automatic check did not finish")
+	}
+	checked := 0
+	for _, r := range m.rows {
+		if r.check != nil {
+			checked++
+		}
+	}
+	if checked != 2 { // rawnly/bracco and rawnly/sex; pooh is not installed
+		t.Fatalf("checked %d plugins, want 2", checked)
+	}
+	out := ansi.Strip(m.render())
+	for _, want := range []string{"Updates available (2)", "Amber v0.3.0 available", "amber self-update"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("render is missing %q:\n%s", want, out)
+		}
+	}
+	joined := strings.Join(raw, "")
+	if !strings.Contains(joined, "\x1b]9;Amber: 2 plugin updates available and Amber v0.3.0 is available\a") {
+		t.Errorf("no OSC 9 notification sent; raw output: %q", joined)
+	}
+}
+
+func TestAutoUpdateDisabledSkipsChecks(t *testing.T) {
+	b := &outdatedBackend{}
+	m := newModel(Options{Connect: func(context.Context) (*Session, error) { return nil, nil }, Op: OpNone, Version: "v0.2.0"})
+	m.width, m.height = 110, 40
+	s := testSession(&b.fakeBackend)
+	s.Backend = b
+	s.Info.AutoUpdate = false
+	s.Info.NativeNotifications = true
+	releaseCalled := false
+	s.CheckRelease = func(context.Context) (Release, error) {
+		releaseCalled = true
+		return Release{Tag: "v0.3.0", Command: "amber self-update"}, nil
+	}
+	raw := driveCollect(m, connectedMsg{s: s})
+	if releaseCalled {
+		t.Fatal("release check ran with auto_update disabled")
+	}
+	for _, r := range m.rows {
+		if r.check != nil {
+			t.Fatalf("%s was checked with auto_update disabled", r.p.Name)
+		}
+	}
+	if strings.Contains(strings.Join(raw, ""), "\x1b]9;") {
+		t.Fatal("notification sent with auto_update disabled")
+	}
+}
+
+func TestAutoUpdateWithoutNativeNotifications(t *testing.T) {
+	b := &outdatedBackend{}
+	m := newModel(Options{Connect: func(context.Context) (*Session, error) { return nil, nil }, Op: OpNone, Version: "v0.2.0"})
+	m.width, m.height = 110, 40
+	s := testSession(&b.fakeBackend)
+	s.Backend = b
+	s.Info.AutoUpdate = true
+	s.CheckRelease = func(context.Context) (Release, error) {
+		return Release{Tag: "v0.3.0", Command: "amber self-update"}, nil
+	}
+	raw := driveCollect(m, connectedMsg{s: s})
+	for len(m.events) > 0 {
+		raw = append(raw, driveCollect(m, <-m.events)...)
+	}
+	if strings.Contains(strings.Join(raw, ""), "\x1b]9;") {
+		t.Fatal("OSC 9 notification sent with native_notifications disabled")
+	}
+	if !strings.Contains(ansi.Strip(m.render()), "Amber v0.3.0 available") {
+		t.Fatal("the in-window Amber update banner is missing")
+	}
+}
+
 func TestCheckResultReplacesAnEarlierUpdate(t *testing.T) {
 	b := &fakeBackend{}
 	m := newTestModel(b, OpNone)

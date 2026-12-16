@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -30,6 +32,12 @@ type Backend interface {
 	Clean(ctx context.Context, items []engine.CleanItem) error
 }
 
+// Release is a newer Amber release found by the window's automatic update check.
+type Release struct {
+	Tag     string // release tag, such as v0.3.0
+	Command string // how to update, e.g. amber self-update
+}
+
 // Session is a connected Amber configuration.
 type Session struct {
 	Info    *amber.Info
@@ -38,6 +46,9 @@ type Session struct {
 	Reload func(context.Context) ([]rex.Diagnostic, error)
 	// Refresh re-reads Amber's configuration, e.g. load statuses after a reload.
 	Refresh func(context.Context) (*amber.Info, error)
+	// CheckRelease reports a newer Amber release; an empty Tag means up to date.
+	// nil disables the check.
+	CheckRelease func(context.Context) (Release, error)
 }
 
 // Op names an operation the UI can start.
@@ -128,6 +139,10 @@ type (
 		info  *amber.Info
 		err   error
 	}
+	releaseMsg struct {
+		rel Release
+		err error
+	}
 )
 
 type model struct {
@@ -177,6 +192,16 @@ type model struct {
 
 	reloading bool
 	diags     []rex.Diagnostic
+
+	// Automatic update check on open: a newer Amber release, and whether each
+	// half of the check (plugins and Amber) has finished.
+	release         *Release
+	releaseErr      error
+	autoCheck       bool
+	pluginChecked   bool
+	releaseChecked  bool
+	notified        bool
+	autoCheckErrors int
 
 	// batchOp and batchDone describe the jobs since the window was last idle,
 	// for the progress the terminal shows.
@@ -268,6 +293,9 @@ func (m *model) enqueue(op Op, names ...string) tea.Cmd {
 	}
 	if !m.busy() {
 		m.batchOp, m.batchDone = op, 0
+		if m.pluginChecked || op != OpCheck {
+			m.autoCheckErrors = 0
+		}
 	}
 	added := 0
 	for _, name := range targets {
@@ -455,12 +483,27 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			op, target := m.opts.Op, m.opts.Target
 			// Start after the first states arrive so "all" filters are accurate.
 			cmds = append(cmds, func() tea.Msg { return startMsg{op: op, target: target} })
+		} else if msg.s.Info.AutoUpdate {
+			m.autoCheck = true
+			if msg.s.CheckRelease != nil {
+				cmds = append(cmds, m.checkRelease())
+			} else {
+				m.releaseChecked = true
+			}
+			cmds = append(cmds, func() tea.Msg { return startMsg{op: OpCheck, auto: true} })
 		}
 		return m, tea.Batch(cmds...)
 
 	case startMsg:
 		if !m.allStatesLoaded() {
 			return m, tea.Tick(20*time.Millisecond, func(time.Time) tea.Msg { return msg })
+		}
+		if msg.auto {
+			if !m.checkable() {
+				m.pluginChecked = true
+				return m, m.maybeNotify()
+			}
+			return m, m.enqueue(OpCheck)
 		}
 		if msg.target != "" {
 			return m, m.enqueue(msg.op, msg.target)
@@ -496,9 +539,15 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		r := m.byName[msg.job.name]
 		r.task = nil
 		if msg.err != nil {
-			r.err, r.errOp = msg.err, msg.job.op
-			if errors.Is(msg.err, context.Canceled) {
-				r.err = errors.New("cancelled")
+			if msg.job.op == OpCheck && m.autoCheck && !m.pluginChecked {
+				// A background check that cannot reach the network is not a
+				// plugin failure; report it in the summary and leave the row alone.
+				m.autoCheckErrors++
+			} else {
+				r.err, r.errOp = msg.err, msg.job.op
+				if errors.Is(msg.err, context.Canceled) {
+					r.err = errors.New("cancelled")
+				}
 			}
 		} else if msg.job.op == OpCheck {
 			c := msg.check
@@ -514,11 +563,24 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		cmds := []tea.Cmd{m.loadState(r), m.startJobs()}
 		if !m.busy() {
-			m.setStatus(m.summary(msg.job.op), m.failures() > 0)
-			m.setOutcome(m.failures() == 0, m.status)
-			cmds = append(cmds, m.maybeReload())
+			if m.autoCheck && !m.pluginChecked && m.batchOp == OpCheck {
+				m.pluginChecked = true
+			}
+			failed := m.failures() > 0 || (msg.job.op == OpCheck && m.autoCheckErrors > 0)
+			m.setStatus(m.summary(msg.job.op), failed)
+			m.setOutcome(!failed, m.status)
+			cmds = append(cmds, m.maybeReload(), m.maybeNotify())
 		}
 		return m, tea.Batch(cmds...)
+
+	case releaseMsg:
+		m.releaseChecked = true
+		if msg.err != nil {
+			m.releaseErr = msg.err
+		} else if msg.rel.Tag != "" {
+			m.release = &msg.rel
+		}
+		return m, m.maybeNotify()
 
 	case reloadMsg:
 		m.reloading = false
@@ -578,6 +640,83 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 type startMsg struct {
 	op     Op
 	target string
+	auto   bool
+}
+
+// checkRelease asks the CLI side for a newer Amber release.
+func (m *model) checkRelease() tea.Cmd {
+	s := m.session
+	return func() tea.Msg {
+		rel, err := s.CheckRelease(m.ctx)
+		return releaseMsg{rel: rel, err: err}
+	}
+}
+
+// checkable reports whether any plugin can be checked for updates.
+func (m *model) checkable() bool {
+	for _, r := range m.rows {
+		if eligible(OpCheck, r) {
+			return true
+		}
+	}
+	return false
+}
+
+// maybeNotify sends one native terminal notification when the automatic check
+// has finished and found something to update.
+func (m *model) maybeNotify() tea.Cmd {
+	if !m.autoCheck || m.notified || !m.pluginChecked || !m.releaseChecked {
+		return nil
+	}
+	m.notified = true
+	if m.session == nil || !m.session.Info.NativeNotifications {
+		return nil
+	}
+	text := m.updateNotification()
+	if text == "" {
+		return nil
+	}
+	return tea.Raw(notificationSequence(text))
+}
+
+func (m *model) updateNotification() string {
+	var parts []string
+	n := 0
+	for _, r := range m.rows {
+		if r.check != nil && r.check.Outdated {
+			n++
+		}
+	}
+	if n > 0 {
+		parts = append(parts, fmt.Sprintf("%d plugin update%s available", n, plural(n)))
+	}
+	if m.release != nil {
+		parts = append(parts, "Amber "+m.release.Tag+" is available")
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "Amber: " + strings.Join(parts, " and ")
+}
+
+// notificationSequence encodes an OSC 9 native notification; Rex turns it into
+// a native notification when Settings > Notifications > Terminal notifications
+// is on, and other terminals ignore or show it themselves.
+func notificationSequence(text string) string {
+	text = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(text, "?"))
+	text = strings.TrimSpace(text)
+	if len(text) > 256 {
+		text = text[:256]
+		for !utf8.ValidString(text) {
+			text = text[:len(text)-1]
+		}
+	}
+	return "\x1b]9;" + text + "\a"
 }
 
 func (m *model) allStatesLoaded() bool {
@@ -610,6 +749,9 @@ func (m *model) summary(op Op) string {
 		case op != OpCheck && r.result != nil && r.result.Status != engine.StatusSkipped && r.result.Status != engine.StatusUpToDate:
 			counts[string(r.result.Status)]++
 		}
+	}
+	if op == OpCheck && m.autoCheckErrors > 0 {
+		counts["check failed"] = m.autoCheckErrors
 	}
 	if len(counts) == 0 {
 		if op == OpCheck {

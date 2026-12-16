@@ -54,7 +54,35 @@ func (g *globals) connect(ctx context.Context) (*conn, error) {
 			return client.ReloadConfig(ctx)
 		}
 	}
+	if info.AutoUpdate {
+		s.CheckRelease = func(ctx context.Context) (ui.Release, error) {
+			return checkAmberRelease(ctx, Version)
+		}
+	}
 	return &conn{client: client, info: info, session: s}, nil
+}
+
+// checkAmberRelease reports a newer Amber release and how to install it. Source
+// builds (version "dev") and Homebrew installs are handled by their own tools.
+func checkAmberRelease(ctx context.Context, current string) (ui.Release, error) {
+	if current == "" || current == "dev" {
+		return ui.Release{}, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	rel, err := latestRelease(ctx)
+	if err != nil {
+		return ui.Release{}, err
+	}
+	newer, err := isNewer(rel.Tag, current)
+	if err != nil || !newer {
+		return ui.Release{}, err
+	}
+	command := "amber self-update"
+	if exe, err := executablePath(); err == nil && isHomebrewPath(exe) {
+		command = "brew upgrade " + brewFormula
+	}
+	return ui.Release{Tag: rel.Tag, Command: command}, nil
 }
 
 func (c *conn) Close() { c.client.Close() }

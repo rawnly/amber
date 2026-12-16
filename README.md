@@ -157,6 +157,8 @@ Unversioned plugins update with `git pull --ff-only`. Versioned ones fetch tags 
 
 ### Plugin window
 
+With `auto_update` on (the default), opening the window checks installed plugins and the latest Amber release in the background. Results appear in the Updates available section and as an Amber upgrade banner with the command to run; nothing is installed or moved. With `native_notifications = { enabled = true }`, one OSC 9 notification is sent when that check finds updates.
+
 Plugins are grouped like in lazy.nvim: Working, Failed, Updated, Updates available, Needs attention, Not installed, Installed, Local, and Disabled. Each row shows the commit and version, and progress while Git or a build runs.
 
 | Key | Action |
@@ -211,6 +213,8 @@ Options for `amber.setup` itself:
 | `lockfile` | `amber-lock.json` next to `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex/amber-lock.json`, else `~/.config/rex/amber-lock.json` | Absolute file path on the server (`~/` expands to `$HOME`). |
 | `plugins` | `{}` | Ordered list of specs. Plugins load in this order. An entry `{ import = "plugins" }` loads specs from files; see [Importing from files](#importing-from-files). |
 | `actions` | `{}` | List of `{ import = "actions" }` entries that load Rex actions from files, after the plugins. |
+| `auto_update` | `true` | When the plugin window opens, check installed plugins and the latest Amber release for updates in the background. Nothing is changed. |
+| `native_notifications` | `{ enabled = false }` | Send a native terminal notification (OSC 9, which Rex shows as a notification when Terminal notifications is on) when the automatic update check finds updates. |
 
 Only `~` and `~/…` expand, using the Rex server's `$HOME`; `~user` does not.
 

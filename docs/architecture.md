@@ -37,7 +37,7 @@ Configuration loading never installs or updates. Rex also executes the configura
 
 ## Lua library
 
-`setup` accepts `root`, `lockfile`, `cli`, an ordered `plugins` list, and `actions` imports; `install` may be omitted or `"manual"`. Each element is an `owner/repo` string or a table whose first element is that name, with:
+`setup` accepts `root`, `lockfile`, `cli`, `auto_update`, `native_notifications`, an ordered `plugins` list, and `actions` imports; `install` may be omitted or `"manual"`. `auto_update` defaults to true and is reported in `op=info` so the command can check plugins and Amber for updates when the window opens; `native_notifications.enabled` defaults to false and lets that check send one OSC 9 notification when updates are found. Each element is an `owner/repo` string or a table whose first element is that name, with:
 
 | Field | Purpose |
 | --- | --- |
