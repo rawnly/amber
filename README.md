@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/rawnly/amber/main/install.sh | sh
 
 - Recent Homebrew versions refuse formulae from a tap you have not trusted, hence `brew trust`.
 - The formula is named `amber-rex` because Homebrew's own `amber` formula (a Crystal framework) also installs an `amber` command, and the two conflict.
-- The install prints the line to put in your Rex config (also shown by `brew info amber-rex`). Its path, `$(brew --prefix)/opt/amber-rex/libexec/amber.lua`, does not change when you upgrade.
+- The install prints the line to put in your Rex config (also shown by `brew info amber-rex`). Use the absolute path it prints, usually `/opt/homebrew/opt/amber-rex/libexec/amber.lua` on Apple Silicon or `/usr/local/opt/amber-rex/libexec/amber.lua` on Intel with Homebrew. It does not change when you upgrade.
 - Homebrew puts `amber` on your `PATH`. Update with `brew upgrade amber-rex`.
 
 </details>
@@ -91,11 +91,21 @@ curl -fsSL https://raw.githubusercontent.com/rawnly/amber/main/install.sh | sh
 
 ## 🚀 Quick start
 
-Add Amber to your Rex config (`~/.config/rex/init.lua` by default). With Homebrew, use the `dofile` path the install printed:
+Add Amber to your Rex config (`~/.config/rex/init.lua` by default). With Homebrew, copy the `dofile` line `brew info amber-rex` prints; on Apple Silicon it is:
+
+```lua
+local amber = dofile("/opt/homebrew/opt/amber-rex/libexec/amber.lua")
+```
+
+With the installer it is:
 
 ```lua
 local amber = dofile(os.getenv("HOME") .. "/.local/share/rex/amber/amber.lua")
+```
 
+Then add your plugins:
+
+```lua
 amber.setup({
   plugins = {
     { "rawnly/smart-splits-backend-rex", main = "smart-splits-rex", opts = { resize_amount = 3 } },

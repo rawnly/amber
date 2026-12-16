@@ -12,6 +12,8 @@ amber.setup({
 })
 ```
 
+That path is for the install script. With Homebrew, load the `dofile` path from `brew info amber-rex` instead: normally `/opt/homebrew/opt/amber-rex/libexec/amber.lua` on Apple Silicon or `/usr/local/opt/amber-rex/libexec/amber.lua` on Intel.
+
 A plugin is `"owner/repo"` or a table whose first element is that name. Unknown options are rejected.
 
 | Option | Default | Meaning |
@@ -337,6 +339,6 @@ Unverified: not yet tested in an editor. Add a `.luarc.json` to your Rex config 
 }
 ```
 
-Annotate the result of `dofile` with `---@type AmberModule`. `types/rex.lua` covers only the Rex API Amber uses.
+Annotate the result of `dofile` with `---@type AmberModule`. `types/rex.lua` covers only the Rex API Amber uses. With Homebrew, point `workspace.library` at its libexec directory (`/opt/homebrew/opt/amber-rex/libexec/types` on Apple Silicon) instead.
 
 Plugin authors who want to type the `ctx` argument of `setup` as `AmberPluginContext` should see [Editor types](plugin-authoring.md#editor-types).

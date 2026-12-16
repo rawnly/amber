@@ -224,8 +224,7 @@ const linkClass =
           label="~/.config/rex/init.lua"
           lang="lua"
           lines={[
-            'local amber = dofile(os.getenv("HOME") ..',
-            '  "/.local/share/rex/amber/amber.lua")',
+            'local amber = dofile("/opt/homebrew/opt/amber-rex/libexec/amber.lua")',
             "",
             "amber.setup({",
             "  plugins = {",

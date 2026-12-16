@@ -79,7 +79,7 @@ Plugins that ignore `ctx` keep working. Treat `ctx` as optional in your own test
 }
 ```
 
-Use the directory Amber was installed to (`~/.local/share/rex/amber` by default) plus `/types`. Then annotate `setup`; the type is not inferred without the annotation:
+Use the directory Amber was installed to plus `/types`: `~/.local/share/rex/amber` with the install script, or `$(brew --prefix)/opt/amber-rex/libexec` with Homebrew. Then annotate `setup`; the type is not inferred without the annotation:
 
 ```lua
 ---@param opts table

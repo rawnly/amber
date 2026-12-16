@@ -5,6 +5,7 @@ Start with `amber doctor`.
 | Problem | Fix |
 | --- | --- |
 | A Rex action fails with "Amber CLI not found" | No release binary was installed. Run `mise run cli:build` in the Amber directory, or point `cli` in `amber.setup` at an `amber` binary. |
+| `open .../.local/share/rex/amber/amber.lua: no such file or directory` | Amber was installed with Homebrew, but the config uses the install script path. Change the `dofile` line to the path `brew info amber-rex` prints (`/opt/homebrew/opt/amber-rex/libexec/amber.lua` on Apple Silicon). |
 | `amber` cannot read the configuration | Rex has not loaded this version of Amber. Run `rex config reload`, then `amber doctor`. |
 | Plugin reports `unbuilt` | The build has not run for the locked commit. Run `amber build` (or fix the failing step). |
 | `checkout differs from lockfile` warning | Run `amber restore`. It refuses dirty checkouts. |
