@@ -7,9 +7,11 @@ import { url } from "../lib/url";
 interface Props {
   title: string;
   description: string;
+  /** Include the docs-only third-party script. */
+  docs?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, docs = false } = Astro.props;
 const socialCard = new URL(url("/img/social-card.png"), Astro.site).href;
 ---
 
@@ -38,6 +40,7 @@ const socialCard = new URL(url("/img/social-card.png"), Astro.site).href;
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={socialCard} />
+    {docs && <script is:inline defer src="https://assets.onedollarstats.com/stonks.js"></script>}
   </head>
   <body class="flex min-h-dvh flex-col">
     <a

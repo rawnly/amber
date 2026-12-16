@@ -1,6 +1,6 @@
 # Writing an Amber plugin
 
-An Amber plugin is a GitHub repository containing a Lua 5.1 module that registers Rex actions and bindings. This guide covers what Amber expects from that repository. For the user-side spec options, see the [README](../README.md#-configuration); for how loading works internally, see [architecture.md](architecture.md).
+An Amber plugin is a GitHub repository containing a Lua 5.1 module that registers Rex actions and bindings. This guide covers what Amber expects from that repository. For the user-side spec options, see [configuration.md](configuration.md); for how loading works internally, see [architecture.md](architecture.md).
 
 Amber's tests stub Rex. Check Rex APIs beyond `rex.action`, `rex.exec`, and `rex.log` against the current [Rex Lua reference](https://www.superlogical.com/rex/docs/reference/lua); `types/rex.lua` declares only the parts Amber itself uses.
 
@@ -19,7 +19,7 @@ example-rex/
 - **Entry point.** `main` names the module Amber requires. It defaults to the repository name with a trailing `.rex` removed. Dots map to directories, and Amber looks for `<main>.lua`, then `<main>/init.lua`. If your module name differs from the default, tell users to set `main`.
 - **Submodules.** Put them under the `main` namespace. Amber's searcher only resolves `main` and its dotted descendants (`example_rex.helper`) from your module tree; it does not add your directory to `package.path`, and other names are left to the regular Lua searchers.
 - **Unique names.** `package.loaded` and the module namespace are shared by every plugin and the user's config. Pick a distinctive `main`. Amber rejects two enabled plugins with the same `main`, and refuses to load a module that is already loaded from another source.
-- **Subdirectories.** A monorepo can hold several plugins, each with its own `rex/lua/` or `lua/` tree inside a subdirectory. Users then declare `subdir` and must set `main`. See [Subdirectory plugins](../README.md#subdirectory-plugins).
+- **Subdirectories.** A monorepo can hold several plugins, each with its own `rex/lua/` or `lua/` tree inside a subdirectory. Users then declare `subdir` and must set `main`. See [Subdirectory plugins](configuration.md#subdirectory-plugins).
 
 ## The `setup` contract
 
@@ -112,7 +112,7 @@ If the plugin needs work after checkout, such as compiling a helper, document a 
 { "alice/example-rex", main = "example_rex", build = "make release" }
 ```
 
-A build can be a shell command, a list of commands, or a function; the [README](../README.md#build-steps) has the full rules. For authors, the important ones:
+A build can be a shell command, a list of commands, or a function; [configuration.md](configuration.md#build-steps) has the full rules. For authors, the important ones:
 
 - It runs on install and on update when the locked commit changed. Shell steps run in the `amber` command, up to 30 minutes each; a build with a Lua function step runs entirely inside a Rex action, within a roughly 23-second budget. Prefer shell steps for anything slow.
 - Shell steps run in `module_dir` with `AMBER_PLUGIN_NAME`, `AMBER_PLUGIN_DIR`, `AMBER_PLUGIN_MODULE_DIR`, `AMBER_PLUGIN_DATA_DIR`, `AMBER_PREFIX`, and `AMBER_BIN_DIR` set. Install programs into the shared prefix (for example `cargo install --path . --root "$AMBER_PREFIX"`); users put `$AMBER_BIN_DIR` on PATH once.
