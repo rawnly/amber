@@ -40,6 +40,7 @@
 - 🔒 **Reproducible**: semver versions and a lockfile, `amber-lock.json`, that is safe to commit.
 - 🛠 **Build steps**: run a shell command or a Lua function after install or update.
 - 💻 **Plugin window**: the `amber` command shows a lazy.nvim-style window, which Rex actions open in a floating pane.
+- 🔎 **Background update check**: opening the window checks plugins and Amber for updates, with optional OSC 9 notifications.
 - 📁 **Monorepos**: load several plugins from subdirectories of one repository.
 - 🤖 **Agent skill** for writing Amber plugins.
 
@@ -417,6 +418,8 @@ amber self-update            # or --check to only look
 This downloads the latest release of the `amber` command, verifies its checksum, replaces the binary, checks out the matching release tag in the library directory (the parent of `bin/`, or `--dir`), and reloads Rex. The command and the library are released together and must match; `amber doctor` warns when they differ.
 
 It only moves to a newer release. It refuses a command built from source (version `dev`) and a library checkout with local changes or on a branch other than `main`, so a development clone is never moved.
+
+Opening the plugin window also checks for a newer Amber release when it has a release version and `auto_update` is on, and shows the update command in a banner. A source build (`dev`) skips the release check.
 
 > [!IMPORTANT]
 > Coming from 0.0.x? The `amber_*` actions now need the `amber` command. See below.

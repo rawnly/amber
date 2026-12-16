@@ -72,6 +72,10 @@ const commands = [
     name: "amber doctor",
     detail: "Checks Git, the Rex connection, the library version, the lockfile, leftovers, and every plugin.",
   },
+  {
+    name: "amber self-update",
+    detail: "Moves the command and library to the latest release together, and reloads Rex.",
+  },
 ];
 
 const keys: Array<[string, string]> = [
@@ -95,6 +99,11 @@ const faq = [
     question: "Where do plugins live?",
     answer:
       "In $XDG_DATA_HOME/rex/plugins, or ~/.local/share/rex/plugins when that is unset, one directory per owner and repository. Set root in amber.setup to move them.",
+  },
+  {
+    question: "Does amber check for updates on its own?",
+    answer:
+      "Opening the plugin window checks installed plugins and the latest amber release in the background (auto_update is on by default), then shows what is available without changing anything. Set native_notifications = { enabled = true } to get one terminal notification when it finds updates.",
   },
   {
     question: "Will an update overwrite my local changes?",
@@ -276,6 +285,13 @@ const linkClass =
         Plugins are grouped by state: working, failed, updated, updates available, needs attention,
         not installed, installed, local, disabled. Every row shows its commit and version, and a
         progress bar while Git or a build runs.
+      </p>
+
+      <p class="prose-lede mt-6 max-w-[680px]">
+        On open, amber checks installed plugins and the latest amber release in the background, then
+        shows what is available and how to install it. Nothing is changed. With
+        <code>{"native_notifications = { enabled = true }"}</code>, one OSC 9 notification is sent when
+        the check finds updates.
       </p>
 
       <dl class="mt-8 grid max-w-[680px] gap-x-8 gap-y-2 sm:grid-cols-2">
