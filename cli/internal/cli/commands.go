@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -76,6 +77,78 @@ func runList(ctx context.Context, g *globals, asJSON bool) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(out)
+}
+
+type outdatedCommit struct {
+	Hash    string    `json:"hash"`
+	Subject string    `json:"subject"`
+	Author  string    `json:"author,omitempty"`
+	When    time.Time `json:"when,omitzero"`
+}
+
+type outdatedItem struct {
+	Name      string           `json:"name"`
+	Version   string           `json:"version,omitempty"`
+	Current   string           `json:"current,omitempty"`
+	Target    string           `json:"target,omitempty"`
+	TargetRef string           `json:"target_ref,omitempty"`
+	Outdated  bool             `json:"outdated"`
+	Commits   []outdatedCommit `json:"commits,omitempty"`
+	Error     string           `json:"error,omitempty"`
+}
+
+func runOutdatedJSON(ctx context.Context, g *globals, target string) error {
+	c, err := g.connect(ctx)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	return writeOutdatedJSON(ctx, os.Stdout, c.session, target, g.parallel)
+}
+
+func writeOutdatedJSON(ctx context.Context, w io.Writer, s *ui.Session, target string, parallel int) error {
+	outcomes, err := ui.RunChecks(ctx, s, target, parallel)
+	if err != nil {
+		return err
+	}
+	out := make([]outdatedItem, 0, len(outcomes))
+	failed := false
+	for _, o := range outcomes {
+		it := outdatedItem{
+			Name:    o.Plugin.Name,
+			Version: o.Plugin.Version,
+		}
+		if o.Err != nil {
+			it.Error = o.Err.Error()
+			failed = true
+		} else {
+			it.Current = o.Check.Current
+			it.Target = o.Check.Target
+			it.TargetRef = o.Check.TargetRef
+			it.Outdated = o.Check.Outdated
+			if len(o.Check.Commits) > 0 {
+				it.Commits = make([]outdatedCommit, len(o.Check.Commits))
+				for i, cm := range o.Check.Commits {
+					it.Commits[i] = outdatedCommit{
+						Hash:    cm.Hash,
+						Subject: cm.Subject,
+						Author:  cm.Author,
+						When:    cm.When,
+					}
+				}
+			}
+		}
+		out = append(out, it)
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(out); err != nil {
+		return err
+	}
+	if failed {
+		return ui.ErrFailed
+	}
+	return nil
 }
 
 func cleanCommand(g *globals) *cobra.Command {
