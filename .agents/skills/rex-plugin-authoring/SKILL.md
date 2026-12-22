@@ -37,7 +37,7 @@ Register actions and bindings during setup; defer operations that require a live
 
 ## Block plugins
 
-For a custom block type (Rex 1.1, experimental), call `rex.plugin({ name = "owner.repo", module = "example_rex.block", settings = {...} })` from `setup`, guarded by `if rex.plugin then`, and declare the block in that module with `rex.block_type`. It runs in a separate process without `opts` or `ctx`; pass plain data through `settings` and read it as `rex.settings`. See `docs/plugin-authoring.md` in the Amber repository.
+For a custom block type (Rex 1.1, experimental), call `rex.plugin({ name = "owner.repo", module = "example_rex.block", settings = {...} })` from `setup`, guarded by `if rex.plugin then`, and declare the block in that module with `rex.block_type`. It runs in a separate process without `opts` or `ctx`; pass plain data through `settings` and read it as `rex.settings`. See `docs/plugin-authoring.md` and `examples/countdown` in the Amber repository.
 
 ## Build steps and background processes
 

@@ -15,6 +15,7 @@ Amber is a Lua 5.1 plugin manager loaded by the Rex server's configuration, plus
 - `cli/`: the Go command. `internal/rex` (control API client), `internal/amber` (`op=info` contract), `internal/engine` (Git, lockfile, builds, clean), `internal/ui` (Bubble Tea window), `internal/status` (OSC 7501 program status reports), `internal/cli` (commands, self-update).
 - `amber/util.lua`: shared command and filesystem helpers.
 - `types/rex.lua`: partial editor-only Rex API declarations.
+- `examples/`: example plugins users can install through `subdir`; `scripts/e2e.sh` runs each one.
 - `tests/test.lua` and `scripts/test.sh`: Lua tests and temporary fixtures; Go tests live next to their packages.
 
 ## Development

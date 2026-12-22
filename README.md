@@ -197,7 +197,7 @@ end
 return M
 ```
 
-See [docs/plugin-authoring.md](docs/plugin-authoring.md) for module layout and naming, the `ctx` fields, custom block types, build steps, background processes, and local development.
+For complete plugins to read, run, and copy, see [examples](examples/README.md). See [docs/plugin-authoring.md](docs/plugin-authoring.md) for module layout and naming, the `ctx` fields, custom block types, build steps, background processes, and local development.
 
 > [!CAUTION]
 > Plugins are trusted Lua code with the Rex server's privileges. They are not sandboxed.
