@@ -17,7 +17,7 @@ example-rex/
 
 - **Module tree.** Amber loads from `rex/lua/` if that directory exists, otherwise `lua/`. It never falls back to `lua/` when `rex/lua/` exists, so a repository that also ships code for another host (for example a Neovim plugin in `lua/`) puts its Rex code under `rex/lua/`. When neither `rex/lua/` nor `lua/` exists, Amber loads from `rex/`, so a single `rex/<main>.lua` file works as a plugin.
 - **Entry point.** `main` names the module Amber requires. It defaults to the repository name with a trailing `.rex` removed. Dots map to directories, and Amber looks for `<main>.lua`, then `<main>/init.lua`. If your module name differs from the default, tell users to set `main`.
-- **Submodules.** Put them under the `main` namespace. Amber's searcher only resolves `main` and its dotted descendants (`example_rex.helper`) from your module tree; it does not add your directory to `package.path`, and other names are left to the regular Lua searchers.
+- **Submodules.** Put them under the `main` namespace. Amber's searcher only resolves `main` and its dotted descendants (`example_rex.helper`) from your module tree; your directory is on `package.path` only while your plugin loads (see [Block plugins](#block-plugins)), so do not rely on it for other names; they are left to the regular Lua searchers.
 - **Unique names.** `package.loaded` and the module namespace are shared by every plugin and the user's config. Pick a distinctive `main`. Amber rejects two enabled plugins with the same `main`, and refuses to load a module that is already loaded from another source.
 - **Subdirectories.** A monorepo can hold several plugins, each with its own `rex/lua/` or `lua/` tree inside a subdirectory. Users then declare `subdir` and must set `main`. See [Subdirectory plugins](configuration.md#subdirectory-plugins).
 
@@ -103,6 +103,40 @@ The library path is machine-specific, so contributors or CI without Amber instal
 - `os.execute` and `io.popen` are unavailable. Run subprocesses with `rex.exec` and an argument array, and check both the start error and the exit status.
 - Rex actions have a short deadline. Keep callbacks fast.
 - Plugins are trusted code with the server's privileges. Amber does not sandbox them.
+
+## Block plugins
+
+Rex 1.1 can run custom block types written in Lua. The API (`rex.plugin`, `rex.block_type`, `rex.tui`) is experimental and not in the Rex reference yet, so expect it to change. Declare the block's module from `setup`:
+
+```lua
+function M.setup(opts)
+  if rex.plugin then -- missing before Rex 1.1
+    rex.plugin({
+      name = "alice.example-rex",
+      module = "example_rex.block",
+      settings = { greeting = opts.greeting or "Hello!" },
+    })
+  end
+end
+```
+
+`lua/example_rex/block.lua`:
+
+```lua
+local settings = rex.settings
+
+rex.block_type({
+  name = "alice.example-rex.main",
+  title = "Example",
+  draw = function(self, frame)
+    frame:print(1, 1, settings.greeting)
+  end,
+})
+```
+
+- Rex looks `module` up in `package.path`, so Amber appends your module tree to it while your plugin loads and removes it afterwards. Call `rex.plugin` from `setup` or at the top level of `main`, not from a callback. The user's config directory is searched first, which is one more reason for a distinctive `main`.
+- The block runs in its own process, without Amber: no `opts`, no `ctx`, no variables shared with `setup`. Pass what it needs in `settings`, which takes tables, strings, finite numbers, and booleans. It can `require` other modules from your module tree.
+- `name` is shared by every plugin. Rex ignores a second entry with the same name and `rex config check` warns about it, so use `owner.repo`.
 
 ## Build steps
 

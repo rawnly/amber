@@ -54,6 +54,7 @@
 ---@field json RexJson
 ---@field session RexSession
 ---@field layout RexLayout
+---@field plugin? fun(plugin: table) Declares a block plugin (Rex 1.1, experimental)
 
 ---@type RexApi
 ---@diagnostic disable-next-line: missing-fields
