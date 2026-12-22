@@ -78,6 +78,37 @@ func States(ctx context.Context, s *Session, plugins []amber.Plugin, parallel in
 	return states
 }
 
+// CheckOutcome is the result of checking one plugin for updates.
+type CheckOutcome struct {
+	Plugin *amber.Plugin
+	Check  engine.Check
+	Err    error
+}
+
+// RunChecks checks the selected plugins concurrently and returns one outcome
+// per plugin in declaration order.
+func RunChecks(ctx context.Context, s *Session, target string, parallel int) ([]CheckOutcome, error) {
+	plugins, err := selectPlugins(ctx, s, OpCheck, target, parallel)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CheckOutcome, len(plugins))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, Parallel(parallel))
+	for i, p := range plugins {
+		wg.Add(1)
+		go func(i int, p *amber.Plugin) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			c, err := s.Backend.Check(ctx, p, func(engine.Event) {})
+			out[i] = CheckOutcome{Plugin: p, Check: c, Err: err}
+		}(i, p)
+	}
+	wg.Wait()
+	return out, nil
+}
+
 // RunPlain runs an operation without the full-screen interface, printing one
 // line per plugin; for pipes, logs, and CI.
 func RunPlain(ctx context.Context, w io.Writer, s *Session, op Op, target string, parallel int, reload bool) error {

@@ -127,7 +127,8 @@ func opCommand(g *globals, op ui.Op, aliases []string, short, long string) *cobr
 }
 
 func outdatedCommand(g *globals) *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	cmd := &cobra.Command{
 		Use:     "outdated [plugin]",
 		Aliases: []string{"check"},
 		Short:   "Show plugins with a newer commit or version",
@@ -138,9 +139,14 @@ func outdatedCommand(g *globals) *cobra.Command {
 			if len(args) == 1 {
 				target = args[0]
 			}
+			if asJSON {
+				return runOutdatedJSON(cmd.Context(), g, target)
+			}
 			return g.run(cmd.Context(), ui.OpCheck, target)
 		},
 	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print JSON")
+	return cmd
 }
 
 // run performs op in the plugin window, or with plain output when not on a terminal.
