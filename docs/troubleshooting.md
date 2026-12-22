@@ -15,3 +15,4 @@ Start with `amber doctor`.
 | Checkout changed but lock write failed | Inspect the checkout and lockfile before retrying. |
 | Git fails on auth | Prompts are disabled (`GIT_TERMINAL_PROMPT=0`). Use credentials that work non-interactively. |
 | "action time budget exhausted" | Only Lua build functions run inside a Rex action. Make them shorter, or start long work from the plugin itself. |
+| A plugin's block type is missing from `rex block types` | Run `rex config check`: it lists the declared block plugins and warns about a module Rex cannot find or a `rex.plugin` name two plugins share. Block plugins need Rex 1.1. |

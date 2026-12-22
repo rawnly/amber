@@ -85,6 +85,11 @@ local function load_plugin(plugin, context, capture)
     return
   end
 
+  -- rex.plugin finds a block module through package.path, not package.loaders.
+  -- Appended, so names that already resolve keep resolving to the same file.
+  local original_path = package.path
+  local block_path = ";" .. lua_dir .. "/?.lua;" .. lua_dir .. "/?/init.lua"
+  package.path = original_path .. block_path
   local ok, load_err = pcall(function()
     if package.loaded[plugin.main] and module_roots[plugin.main] ~= lua_dir then
       error("module " .. plugin.main .. " is already loaded from another source", 0)
@@ -115,6 +120,11 @@ local function load_plugin(plugin, context, capture)
       )
     end
   end)
+  -- Remove only what was added: a plugin may have extended the path itself.
+  local first, last = package.path:find(block_path, 1, true)
+  if first then
+    package.path = package.path:sub(1, first - 1) .. package.path:sub(last + 1)
+  end
   if not ok then
     plugin.load_status, plugin.load_error = "error", tostring(load_err)
     rex.log("error", "amber: " .. plugin.name .. ": " .. plugin.load_error)

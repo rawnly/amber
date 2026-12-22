@@ -994,4 +994,35 @@ test(
   end
 )
 
+test("rex.plugin finds block modules during setup only", function(amber, actions)
+  local found
+  -- Like Rex, look the module up in package.path and not in package.loaders.
+  rex.plugin = function(entry)
+    local relative = entry.module:gsub("%.", "/")
+    for pattern in package.path:gmatch("[^;]+") do
+      local path = pattern:gsub("%?", relative)
+      local file = io.open(path, "r")
+      if file then
+        file:close()
+        found = path
+        return
+      end
+    end
+  end
+  local before = package.path
+  local function load(opts)
+    found, package.loaded.blocky = nil, nil
+    amber.setup({
+      root = root,
+      plugins = { { "gina/blocky", path = root .. "/gina/blocky", opts = opts } },
+    })
+    assert(found == root .. "/gina/blocky/lua/blocky/block.lua", tostring(found))
+    return actions.amber.run({}, { op = "status" })["gina/blocky"].loaded
+  end
+  assert(load({}) == "loaded" and package.path == before)
+  assert(load({ fail = true }) == "error" and package.path == before, "path leaked after an error")
+  assert(load({ extend = ";/own/?.lua" }) == "loaded")
+  assert(package.path == before .. ";/own/?.lua", "a plugin's own path change was lost")
+end)
+
 print("tests passed")

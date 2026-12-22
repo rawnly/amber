@@ -84,6 +84,9 @@ write_plugin() { # dir module revision
 local M = {}
 
 function M.setup()
+  if rex.plugin then
+    rex.plugin({ name = "$2", module = "$2.block" })
+  end
   rex.action({
     name = "$2_ping",
     title = "$2 ping",
@@ -95,6 +98,30 @@ end
 
 return M
 EOF
+  cat >"$1/lua/$2/block.lua" <<EOF
+local title = require("$2.title")
+rex.block_type({
+  name = "e2e.$2.main",
+  title = title,
+  draw = function(_, frame)
+    frame:print(1, 1, title)
+  end,
+})
+EOF
+  printf 'return "%s block %s"\n' "$2" "$3" >"$1/lua/$2/title.lua"
+}
+expect_block() { # title
+  if [ -z "$has_blocks" ]; then
+    printf 'skipped: this Rex has no rex.plugin\n'
+    return
+  fi
+  i=0
+  until rex block types | grep "$1" | grep -q " available"; do
+    i=$((i + 1))
+    [ "$i" -le 50 ] || fail "no available block type \"$1\": $(rex block types)"
+    sleep 0.2
+  done
+  printf 'available: %s\n' "$1"
 }
 
 publish() { # work-dir message [tag]
@@ -157,6 +184,11 @@ until rex --autostart=false server status >/dev/null 2>&1; do
   sleep 0.2
 done
 
+has_blocks=
+case $(rex "do" -e 'return { blocks = rex.plugin ~= nil }' --json 2>&1) in
+*true*) has_blocks=1 ;;
+esac
+
 step "ls before installing"
 run_ok amber ls
 expect "alice/hello" "$out"
@@ -175,6 +207,8 @@ run_ok amber ls
 expect "loaded" "$out"
 run_ok rex "do" hello_ping --json
 expect_re '"rev": ?"1"' "$out"
+expect_block "hello block 1"
+expect_block "tools block 1"
 
 step "outdated and update"
 write_plugin "$E/work/alice/hello" hello 2
@@ -187,6 +221,7 @@ expect "updated" "$out"
 grep -q "$(git -C "$E/work/alice/hello" rev-parse HEAD)" "$E/amber-lock.json" || fail "update did not rewrite the lock entry"
 run_ok rex "do" hello_ping --json
 expect_re '"rev": ?"2"' "$out"
+expect_block "hello block 2"
 
 step "restore"
 git -C "$E/plugins/alice/hello" checkout -q --detach v1.0.0

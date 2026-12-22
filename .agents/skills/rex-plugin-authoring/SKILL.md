@@ -12,7 +12,7 @@ Build for Lua 5.1 and the Rex server environment. Check the target repository's 
 1. Choose a unique Lua module namespace. Amber defaults `main` to the repository name, with a trailing `.rex` removed; tell users to set `main` explicitly when the entry point differs.
 2. Place the entry point at `lua/<main>.lua` or `lua/<main>/init.lua`, replacing dots in `main` with directory separators. For a repository with separate Rex code, use the equivalent path under `rex/lua/`. If `rex/lua/` exists, Amber exclusively uses it and never falls back to `lua/`. When neither exists, Amber loads from `rex/` (for example a single `rex/<main>.lua`).
 3. Return a table with a `setup(opts, ctx)` function. Amber calls it with the plugin spec's `opts` table (empty by default) and a context table on every config load, reload, and config check. `ctx` has `name`, `dir`, `module_dir`, `commit` (the locked commit, possibly `nil`), and `data_dir` (a state directory Amber names but does not create). Resolve paths from `ctx` rather than substituting them at install time, and tolerate `ctx` being absent in tests. Metadata is optional. Handle missing option fields, document defaults, and do not rely on setup running only once.
-4. Put plugin-owned submodules beneath the main namespace, e.g. `require("example_rex.helper")` at `lua/example_rex/helper.lua`. Amber's searcher is scoped to `main` and its dotted descendants; it does not add arbitrary plugin directories to `package.path` or resolve dependencies. Lua's `package.loaded` and module names are shared, so avoid collisions.
+4. Put plugin-owned submodules beneath the main namespace, e.g. `require("example_rex.helper")` at `lua/example_rex/helper.lua`. Amber's searcher is scoped to `main` and its dotted descendants; the module tree is on `package.path` only while the plugin loads, so that `rex.plugin` can find block modules. Amber does not resolve dependencies. Lua's `package.loaded` and module names are shared, so avoid collisions.
 
 Minimal `lua/example_rex/init.lua`:
 
@@ -34,6 +34,10 @@ return M
 ```
 
 Register actions and bindings during setup; defer operations that require a live session or client to callbacks. Config checks execute setup too, so avoid runtime, network, and filesystem side effects during setup beyond configuration. Plugins are trusted code, not sandboxed. For subprocesses use `rex.exec` with an argument array, check startup errors and nonzero exit status, and respect action deadlines; `os.execute` and `io.popen` are unavailable in Rex.
+
+## Block plugins
+
+For a custom block type (Rex 1.1, experimental), call `rex.plugin({ name = "owner.repo", module = "example_rex.block", settings = {...} })` from `setup`, guarded by `if rex.plugin then`, and declare the block in that module with `rex.block_type`. It runs in a separate process without `opts` or `ctx`; pass plain data through `settings` and read it as `rex.settings`. See `docs/plugin-authoring.md` in the Amber repository.
 
 ## Build steps and background processes
 
