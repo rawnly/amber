@@ -331,4 +331,52 @@ while rex session inspect e2e --json | grep -q floating; do
 done
 rex kill e2e >/dev/null 2>&1 || true
 
+step "the example plugins"
+cat >"$E/init.lua" <<EOF
+local amber = dofile("$amber_dir/amber.lua")
+local function example(dir, main, opts)
+  return { "rawnly/amber", path = "$root", subdir = "examples/" .. dir, main = main, opts = opts }
+end
+amber.setup({
+  root = "$E/plugins",
+  lockfile = "$E/amber-lock.json",
+  plugins = {
+    example("hello", "example_hello", { greeting = "Ciao" }),
+    example("git-branches", "example_git_branches"),
+    example("countdown", "example_countdown", { minutes = 1 }),
+  },
+})
+EOF
+rex config reload >/dev/null
+run_ok rex "do" example_hello name=Ada --json
+expect "Ciao, Ada!" "$out"
+git init -q -b main "$E/repo"
+git -C "$E/repo" commit -q --allow-empty -m init
+git -C "$E/repo" branch topic
+rex new examples --cwd "$E/repo" -- sleep 600 >/dev/null
+run_ok rex "do" -s examples example_git_switch branch=topic --json
+[ "$(git -C "$E/repo" branch --show-current)" = topic ] || fail "example_git_switch did not switch the branch"
+if [ -n "$has_blocks" ]; then
+  expect_block Countdown
+  run_ok rex "do" -s examples example_countdown
+  # The action focuses the new block. Without a client nothing sizes it, and a
+  # block draws only once it has a size.
+  block=$(rex session inspect examples --json | sed -n 's/.*"focused_block_id": *"\([^"]*\)".*/\1/p' | head -n 1)
+  run_ok rex block call -s examples -b "$block" resize '{"columns":40,"rows":6}'
+  run_ok rex block call -s examples -b "$block" toggle
+  i=0
+  while :; do
+    screen=$(rex capture -s examples -b "$block" 2>&1 || true)
+    case $screen in
+    *"00:5"*running*) break ;;
+    esac
+    i=$((i + 1))
+    [ "$i" -le 50 ] || fail "the countdown did not run; the pane shows:
+$screen"
+    sleep 0.2
+  done
+  printf '%s\n' "$screen"
+fi
+rex kill examples >/dev/null 2>&1 || true
+
 printf '\ne2e passed\n'

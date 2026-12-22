@@ -2,7 +2,9 @@
 
 An Amber plugin is a GitHub repository containing a Lua 5.1 module that registers Rex actions and bindings. This guide covers what Amber expects from that repository. For the user-side spec options, see [configuration.md](configuration.md); for how loading works internally, see [architecture.md](architecture.md).
 
-Amber's tests stub Rex. Check Rex APIs beyond `rex.action`, `rex.exec`, and `rex.log` against the current [Rex Lua reference](https://www.superlogical.com/rex/docs/reference/lua); `types/rex.lua` declares only the parts Amber itself uses.
+Amber's tests stub Rex. Check Rex APIs beyond `rex.action`, `rex.exec`, and `rex.log` against the current [Rex Lua reference](https://www.superlogical.com/rex/docs/reference/lua); `types/rex.lua` declares only the parts Amber and its examples use.
+
+The [examples](../examples/README.md) are small, complete plugins to start from.
 
 ## Layout
 
@@ -136,7 +138,10 @@ rex.block_type({
 
 - Rex looks `module` up in `package.path`, so Amber appends your module tree to it while your plugin loads and removes it afterwards. Call `rex.plugin` from `setup` or at the top level of `main`, not from a callback. The user's config directory is searched first, which is one more reason for a distinctive `main`.
 - The block runs in its own process, without Amber: no `opts`, no `ctx`, no variables shared with `setup`. Pass what it needs in `settings`, which takes tables, strings, finite numbers, and booleans. It can `require` other modules from your module tree.
+- Rex gives every block some methods of its own, such as `reset` and `resize`, and does not declare a block type that reuses one of those names. `rex config check` does not run the block, so check `rex block types` and the server log too.
 - `name` is shared by every plugin. Rex ignores a second entry with the same name and `rex config check` warns about it, so use `owner.repo`.
+
+The [countdown example](../examples/README.md) is a full block with keys, methods, a timer, and saved state.
 
 ## Build steps
 
