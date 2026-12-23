@@ -2,8 +2,8 @@
 class AmberRex < Formula
   desc "Plugin manager for Rex"
   homepage "https://github.com/rawnly/amber"
-  url "https://github.com/rawnly/amber/releases/download/v0.2.4/amber-0.2.4.tar.gz"
-  sha256 "f317cafdb4cafea761418d5f21b90fce9185aeae6cddd15b3c066e1b4eb368a9"
+  url "https://github.com/rawnly/amber/releases/download/v0.2.5/amber-0.2.5.tar.gz"
+  sha256 "54d1dd51e0c53d5ee58a6f27da558c638ad743283fbbafa6bb8b750ce639c520"
   license "Apache-2.0"
   head "https://github.com/rawnly/amber.git", branch: "main"
 
