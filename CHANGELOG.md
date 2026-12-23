@@ -1,3 +1,17 @@
+## amber@0.2.5
+
+### Add `--json` to `amber outdated`
+
+`amber outdated --json` prints each plugin's current and target commit, target ref, whether it is outdated, the incoming commits, and any error, for scripts.
+
+### Support Rex block plugins
+
+Plugins can declare custom block types with `rex.plugin` (Rex 1.1, experimental): the plugin's module tree is on `package.path` while the plugin loads, so Rex can find the block module.
+
+### Add example plugins
+
+Three complete plugins in `examples/` to read, run, and copy: `hello`, `git-branches`, and `countdown`, a custom block that needs Rex 1.1.
+
 ## amber@0.2.4
 
 ### Expose Amber's own actions in the actions view
