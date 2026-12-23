@@ -108,6 +108,6 @@ arg "[command]" help="Tegami command" {
   choices "version" "publish" "cleanup" "check-publish" "ci"
 }
 flag "--dry-run" help="Validate the publish without tagging (publish only)"
-arg "[packages]..." help="Packages to publish" default=""
+arg "[packages]..." help="Packages to publish"
 '''
 run = 'bun scripts/tegami.ts $usage_command ${usage_dry_run:+--dry-run} $usage_packages'
